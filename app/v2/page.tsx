@@ -17,6 +17,7 @@ import {
   setCurrentField,
 } from "./lib/store";
 import { prepareImageForUpload, SERVER_LIMIT } from "../../lib/clientImage";
+import { C, Icon, Meter, SafetyTiles, TankDose, TankRow, WeatherStrip, rigIcon, srOnly } from "./ui/graphics";
 import type { Entry, FarmMode, FarmType, Field, Rig } from "./lib/store";
 import { nearestRegion, searchRegions } from "./lib/regions";
 import type { Region } from "./lib/regions";
@@ -107,7 +108,7 @@ type Diagnosis = {
   check: string[];
 };
 
-const GREEN = "#16a34a";
+const GREEN = "#1f6b3b";
 const NOT_ON_LABEL = "라벨에서 확인되지 않음";
 const NOT_IN_DATA = "자료에 적혀 있지 않음";
 const FARM_TYPES: FarmType[] = ["노지", "시설하우스", "스마트팜"];
@@ -124,16 +125,19 @@ const S: Record<string, CSSProperties> = {
     padding: "16px 14px 80px",
     fontSize: 18,
     lineHeight: 1.5,
-    color: "#111",
-    background: "#f6fff9",
+    color: C.ink,
+    background: C.paper,
     minHeight: "100vh",
+    fontFamily: '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif',
+    wordBreak: "keep-all",
   },
   bigBtn: {
     width: "100%",
-    minHeight: 72,
-    borderRadius: 16,
+    minHeight: 68,
+    borderRadius: 18,
     border: "none",
     background: GREEN,
+    boxShadow: "0 3px 0 #14502b",
     color: "#fff",
     fontSize: 22,
     fontWeight: 900,
@@ -152,14 +156,15 @@ const S: Record<string, CSSProperties> = {
   },
   card: {
     background: "#fff",
-    border: "1px solid #d1fae5",
-    borderRadius: 16,
-    padding: 14,
+    border: "none",
+    borderRadius: 20,
+    padding: 16,
     marginTop: 12,
+    boxShadow: "0 1px 0 #d9e2d8",
   },
   warn: {
-    background: "#fef2f2",
-    border: "2px solid #fca5a5",
+    background: C.alertSoft,
+    border: `2px solid ${C.alert}`,
     borderRadius: 14,
     padding: 12,
     marginTop: 12,
@@ -200,9 +205,9 @@ function chip(on: boolean): CSSProperties {
     padding: "10px 14px",
     minHeight: 48,
     borderRadius: 999,
-    border: `2px solid ${on ? GREEN : "#cbd5e1"}`,
-    background: on ? "#dcfce7" : "#fff",
-    color: "#111",
+    border: `2px solid ${on ? GREEN : C.line}`,
+    background: on ? GREEN : "#fff",
+    color: on ? "#fff" : C.ink,
     fontSize: 17,
     fontWeight: 800,
   };
@@ -233,6 +238,7 @@ function PhotoButtons(props: {
   testid: string;
   disabled?: boolean;
   guard?: () => boolean;
+  tone?: string;
 }) {
   const cam = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
@@ -265,18 +271,22 @@ function PhotoButtons(props: {
         onChange={onChange}
       />
       <button
-        style={{ ...S.bigBtn, marginTop: 0, flex: 1, minHeight: 62, fontSize: 19 }}
+        style={{ ...S.bigBtn, marginTop: 0, flex: 1.4, minHeight: 64, fontSize: 19, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: props.tone ?? GREEN, boxShadow: "none" }}
         disabled={props.disabled}
+        aria-label="📷 사진 찍기"
         onClick={() => open(cam)}
       >
-        📷 사진 찍기
+        <Icon name="camera" size={28} />
+        찍기
       </button>
       <button
-        style={{ ...S.subBtn, marginTop: 0, flex: 1, minHeight: 62 }}
+        style={{ ...S.subBtn, marginTop: 0, flex: 1, minHeight: 64, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
         disabled={props.disabled}
+        aria-label="🖼 앨범에서 고르기"
         onClick={() => open(album)}
       >
-        🖼 앨범에서 고르기
+        <Icon name="album" size={26} />
+        앨범
       </button>
     </div>
   );
@@ -804,15 +814,17 @@ export default function PhotoDoctorV2() {
         ? `🏠 ${cur.type}에서는 마스크와 보호구를 쓰고, 뿌린 뒤 충분히 환기한 다음 들어가세요.`
         : "";
   const weatherCard = advice.length > 0 && cur && (
-    <div style={S.card}>
-      <div style={{ fontWeight: 900 }}>{cur.region} 날씨와 약 치기</div>
-      {advice.map((a) => (
-        <div key={a} style={{ marginTop: 4 }}>
-          {a}
-        </div>
-      ))}
-      {weatherSource && <div style={{ fontSize: 13, color: "#777", marginTop: 6 }}>자료: {weatherSource}</div>}
-    </div>
+    <>
+      <WeatherStrip
+        days={weather}
+        covered={cur.type === "시설하우스" || cur.type === "스마트팜"}
+        region={cur.region}
+        source={weatherSource}
+      />
+      <div style={srOnly}>
+        {cur.region} 날씨와 약 치기. {advice.join(" ")}
+      </div>
+    </>
   );
 
   async function saveSpray() {
@@ -903,7 +915,7 @@ export default function PhotoDoctorV2() {
   );
 
   return (
-    <main style={S.wrap}>
+    <main className="pd2" style={S.wrap}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         {mode !== "home" && fields.length > 0 && (
           <button
@@ -913,7 +925,10 @@ export default function PhotoDoctorV2() {
             ← 처음
           </button>
         )}
-        <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0 }}>🌱 포토닥터 농사일지</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 900, margin: 0, display: "flex", alignItems: "center", gap: 6, color: GREEN }}>
+          <Icon name="sprout" size={26} />
+          포토닥터
+        </h1>
       </div>
 
       {/* 알림은 화면 어디를 보고 있어도 보이게 고정해서 띄운다 */}
@@ -1131,64 +1146,112 @@ export default function PhotoDoctorV2() {
       {/* ───────── 처음 화면 ───────── */}
       {ready && mode === "home" && fields.length > 0 && (
         <>
-          <div style={S.card}>
-            <div style={{ fontWeight: 900 }}>지금 기록할 곳</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          <div style={{ ...S.card, background: GREEN, color: "#fff", boxShadow: "none" }}>
+            <div style={srOnly}>지금 기록할 곳</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {fields.map((f) => (
-                <button key={f.name} onClick={() => chooseField(f.name)} style={chip(curName === f.name)}>
+                <button
+                  key={f.name}
+                  onClick={() => chooseField(f.name)}
+                  style={{
+                    ...chip(false),
+                    border: "2px solid rgba(255,255,255,.55)",
+                    background: curName === f.name ? "#fff" : "transparent",
+                    color: curName === f.name ? GREEN : "#fff",
+                  }}
+                >
                   {f.name}
                 </button>
               ))}
-              <button onClick={() => openFieldForm()} style={chip(false)}>
+              <button onClick={() => openFieldForm()} style={{ ...chip(false), border: "2px dashed rgba(255,255,255,.55)", background: "transparent", color: "#fff" }}>
                 ＋ 추가
               </button>
             </div>
             {cur && (
-              <div style={{ marginTop: 8, color: "#333" }}>
-                {fieldLine(cur)}{" "}
-                <button
-                  onClick={() => openFieldForm(cur)}
-                  style={{ border: "none", background: "none", color: GREEN, fontSize: 16, fontWeight: 800 }}
-                >
-                  고치기
-                </button>
-              </div>
+              <>
+                <div style={srOnly}>{fieldLine(cur)}</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", marginTop: 12, alignItems: "center", fontWeight: 800 }} aria-hidden="true">
+                  <span style={{ fontSize: 26, fontWeight: 900 }}>{cur.crop}</span>
+                  {cur.area ? (
+                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      <Icon name="field" size={20} />
+                      {cur.area.toLocaleString("ko-KR")}평
+                    </span>
+                  ) : null}
+                  {cur.pots ? <span>화분 {cur.pots}개</span> : null}
+                  {rigsOf(cur).map((r, i) => (
+                    <span key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      <Icon name={rigIcon(r.sprayer)} size={20} />
+                      {r.tankL}L
+                    </span>
+                  ))}
+                  {cur.region ? (
+                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      <Icon name="pin" size={20} />
+                      {cur.region}
+                    </span>
+                  ) : null}
+                  <button
+                    onClick={() => openFieldForm(cur)}
+                    style={{ border: "none", background: "rgba(255,255,255,.18)", color: "#fff", fontSize: 15, fontWeight: 800, borderRadius: 999, padding: "6px 12px", marginLeft: "auto" }}
+                  >
+                    고치기
+                  </button>
+                </div>
+              </>
             )}
           </div>
 
           {alerts.map((a, i) => (
-            <div key={i} style={a.level === "warn" ? S.warn : S.card}>
-              <div style={{ fontWeight: 900 }}>
-                {a.level === "warn" ? "🔔 " : "📅 "}
-                {a.title}
+            <div key={i} style={{ ...(a.level === "warn" ? S.warn : S.card), display: "flex", gap: 12 }}>
+              <div style={{ width: 44, height: 44, borderRadius: 22, background: a.level === "warn" ? C.alert : C.leafSoft, color: a.level === "warn" ? "#fff" : GREEN, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <Icon name={a.level === "warn" ? "bell" : "calendar"} size={24} />
               </div>
-              <div style={{ fontWeight: 500, marginTop: 4 }}>{a.body}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 900 }}>{a.title}</div>
+              <div style={{ fontWeight: 500, fontSize: 16, color: C.sub }}>{a.body}</div>
               {a.calendarUrl && (
                 <a href={a.calendarUrl} target="_blank" rel="noreferrer" style={{ color: GREEN, fontWeight: 800 }}>
                   휴대폰 달력에 알람 넣기
                 </a>
               )}
+              </div>
             </div>
           ))}
 
           {weatherCard}
 
-          <div style={{ ...S.card, border: "2px solid #b45309" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>🩺 작물이 이상해요</div>
-            <div style={{ fontSize: 15, color: "#555" }}>
-              아픈 잎·열매를 가까이 찍으면 원인과 내 {cur?.crop ?? "작물"}에 등록된 약, 내 통에 맞는 양까지 알려 드려요
+          <div style={{ ...S.card, borderLeft: `8px solid ${C.amber}` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ width: 56, height: 56, borderRadius: 18, background: C.amberSoft, color: C.amber, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <Icon name="scan" size={34} />
+              </div>
+              <div>
+                <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.2 }}>
+                  <span style={srOnly}>🩺 </span>작물이 이상해요
+                </div>
+                <div style={{ fontSize: 15, color: C.sub, fontWeight: 700 }}>아픈 곳을 가까이 찍으세요</div>
+              </div>
             </div>
-            <PhotoButtons testid="diag" disabled={loading} onFile={(f) => void runDiagnose([f])} />
+            <PhotoButtons testid="diag" tone={C.amber} disabled={loading} onFile={(f) => void runDiagnose([f])} />
           </div>
 
-          <div style={{ ...S.card, border: `2px solid ${GREEN}` }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>💊 약·영양제 사용법</div>
-            <div style={{ fontSize: 15, color: "#555" }}>
-              상표(앞면)만 찍거나 이름만 넣으면 내 작물 사용법과 약량을 알려 드려요
+          <div style={{ ...S.card, borderLeft: `8px solid ${GREEN}` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ width: 56, height: 56, borderRadius: 18, background: C.leafSoft, color: GREEN, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <Icon name="bottle" size={34} />
+              </div>
+              <div>
+                <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.2 }}>
+                  <span style={srOnly}>💊 약·영양제 사용법</span>
+                  <span aria-hidden="true">약·영양제 얼마나 타나</span>
+                </div>
+                <div style={{ fontSize: 15, color: C.sub, fontWeight: 700 }}>상표를 찍거나 이름을 넣으세요</div>
+              </div>
             </div>
             <PhotoButtons testid="label" disabled={loading} onFile={(f) => void readLabel([f])} />
             <form
-              style={{ display: "flex", gap: 8, marginTop: 12 }}
+              style={{ display: "flex", gap: 8, marginTop: 10 }}
               onSubmit={(e) => {
                 e.preventDefault();
                 void searchName(nameQ);
@@ -1198,7 +1261,7 @@ export default function PhotoDoctorV2() {
                 data-testid="name-q"
                 value={nameQ}
                 onChange={(e) => setNameQ(e.target.value)}
-                placeholder="제품 이름 (예: 코니도)"
+                placeholder="제품 이름"
                 enterKeyHint="search"
                 style={{ ...S.input, flex: 1, minWidth: 0, marginTop: 0 }}
               />
@@ -1208,55 +1271,47 @@ export default function PhotoDoctorV2() {
                 aria-label="말로 넣기"
                 disabled={loading || listening}
                 onClick={startVoice}
-                style={{ ...chip(listening), fontSize: 22, padding: "0 14px" }}
+                style={{ ...chip(listening), padding: "0 14px", display: "flex", alignItems: "center" }}
               >
-                {listening ? "👂" : "🎤"}
+                <Icon name="mic" size={24} />
               </button>
-              <button type="submit" data-testid="name-go" disabled={loading} style={{ ...chip(true), padding: "0 16px" }}>
-                찾기
+              <button type="submit" data-testid="name-go" aria-label="찾기" disabled={loading} style={{ ...chip(true), padding: "0 16px", display: "flex", alignItems: "center" }}>
+                <Icon name="search" size={24} />
               </button>
             </form>
             {listening && <div style={{ marginTop: 6, fontWeight: 800 }}>듣고 있어요. 제품 이름을 말해 주세요.</div>}
             {recentProducts.length > 0 && (
-              <div style={{ marginTop: 10 }}>
-                <div style={{ fontSize: 14, color: "#555" }}>최근 쓴 것</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
-                  {recentProducts.map((n) => (
-                    <button key={n} style={chip(false)} disabled={loading} onClick={() => void searchName(n)}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }} aria-label="최근 쓴 것">
+                {recentProducts.map((n) => (
+                  <button key={n} style={{ ...chip(false), fontSize: 16, minHeight: 42, padding: "6px 12px" }} disabled={loading} onClick={() => void searchName(n)}>
+                    {n}
+                  </button>
+                ))}
               </div>
             )}
           </div>
-          <button
-            style={S.bigBtn}
-            onClick={() => {
-              resetForm();
-              setMode("growth");
-            }}
-          >
-            🌿 작물 사진 남기기
-            <div style={{ fontSize: 15, fontWeight: 600 }}>자라는 모습을 날짜별로 남겨요</div>
-          </button>
-          <button
-            style={S.bigBtn}
-            onClick={() => {
-              resetForm();
-              setMode("work");
-            }}
-          >
-            🚜 오늘 한 일 남기기
-            <div style={{ fontSize: 15, fontWeight: 600 }}>
-              {curMode === "베란다" ? "물주기·분갈이·영양제를 버튼으로 기록해요" : "심기·물주기·비료·수확을 버튼으로 기록해요"}
-            </div>
-          </button>
-          <button style={S.subBtn} onClick={() => setMode("diary")}>
-            📖 내 일지 보기 ({entries.length}건)
-          </button>
-          <p style={{ fontSize: 14, color: "#555", marginTop: 16 }}>
-            일지는 이 휴대폰에만 저장됩니다. 사용법과 약량은 공식 등록 자료나 라벨에 적힌 숫자로 계산한 것이니, 치기 전에 라벨을 한 번 더 확인하세요.
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 12 }}>
+            {(
+              [
+                ["sprout", "작물 사진", "🌿 작물 사진 남기기", () => { resetForm(); setMode("growth"); }],
+                ["shovel", "오늘 한 일", "🚜 오늘 한 일 남기기", () => { resetForm(); setMode("work"); }],
+                ["book", `일지 ${entries.length}`, `📖 내 일지 보기 (${entries.length}건)`, () => setMode("diary")],
+              ] as const
+            ).map(([icon, short, full, go]) => (
+              <button
+                key={short}
+                aria-label={full}
+                onClick={go}
+                style={{ border: "none", background: "#fff", borderRadius: 20, padding: "16px 4px 12px", boxShadow: "0 1px 0 #d9e2d8", color: C.ink, fontSize: 16, fontWeight: 900 }}
+              >
+                <Icon name={icon} size={36} color={GREEN} style={{ display: "block", margin: "0 auto" }} />
+                <div style={{ marginTop: 4 }}>{short}</div>
+              </button>
+            ))}
+          </div>
+          <p style={{ fontSize: 13, color: C.sub, marginTop: 16, textAlign: "center" }}>
+            일지는 이 휴대폰에만 저장됩니다. 치기 전에 라벨을 한 번 더 확인하세요.
           </p>
         </>
       )}
@@ -1264,14 +1319,10 @@ export default function PhotoDoctorV2() {
       {/* ───────── 같은 이름의 제품이 여러 개일 때 고르기 ───────── */}
       {mode === "diag" && cur && diag && (
         <>
-          <button style={S.back} onClick={() => setMode("home")}>
-            ← 처음
-          </button>
-          <h1 style={S.h1}>🩺 사진 진단</h1>
-          <div style={S.sub}>{fieldLine(cur)}</div>
+          {curCard}
           {diagThumb && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={diagThumb} alt="" style={{ width: "100%", maxHeight: 260, objectFit: "cover", borderRadius: 14, marginTop: 10 }} />
+            <img src={diagThumb} alt="" style={{ width: "100%", maxHeight: 240, objectFit: "cover", borderRadius: 20, marginTop: 12, display: "block" }} />
           )}
           {!diag.readable && (
             <div style={{ ...S.warn, marginTop: 10 }} data-testid="diag-retake">
@@ -1290,26 +1341,32 @@ export default function PhotoDoctorV2() {
               .map((p) => ({ p, rot: rotationWarning(entries, cur.name, p.category, p.moa_code) }))
               .sort((a, b) => Number(!!a.rot) - Number(!!b.rot));
             return (
-              <div key={`${c.name}-${ci}`} data-testid={`cause-${ci}`} style={{ ...S.card, border: ci === 0 ? "2px solid #b45309" : undefined }}>
-                <div style={{ fontSize: 21, fontWeight: 900 }}>
-                  {ci === 0 ? "가장 의심: " : `${ci + 1}. `}
-                  {c.name}
-                  <span style={{ fontSize: 16, color: "#666", fontWeight: 700 }}>
-                    {" "}
-                    ({c.kind} · {c.confidence}%)
+              <div key={`${c.name}-${ci}`} data-testid={`cause-${ci}`} style={{ ...S.card, borderLeft: `8px solid ${ci === 0 ? C.amber : C.line}` }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ background: ci === 0 ? C.amber : C.sub, color: "#fff", borderRadius: 8, padding: "2px 10px", fontSize: 15, fontWeight: 800 }}>
+                    {ci === 0 ? "가장 의심" : `${ci + 1}순위`}
                   </span>
+                  <span style={{ background: C.paper, borderRadius: 8, padding: "2px 10px", fontSize: 15, fontWeight: 800 }}>{c.kind}</span>
                 </div>
-                {c.why && <div style={{ marginTop: 4 }}>{c.why}</div>}
+                <div style={{ fontSize: ci === 0 ? 30 : 22, fontWeight: 900, lineHeight: 1.2, marginTop: 6 }}>
+                  <span style={srOnly}>{ci === 0 ? "가장 의심: " : ""}</span>
+                  {c.name}
+                </div>
+                <Meter value={c.confidence} color={ci === 0 ? C.amber : C.sub} />
+                <span style={srOnly}>{c.confidence}%</span>
+                {c.why && <div style={{ marginTop: 6, fontSize: 16, color: C.sub }}>{c.why}</div>}
                 {pest && c.rx && rx.length > 0 && (
                   <div style={{ marginTop: 10 }}>
-                    <div style={{ fontWeight: 900, color: GREEN }}>
-                      내 {cur.crop} {c.rx.target ?? c.name}에 등록된 약{" "}
-                      {c.rx.total && c.rx.total > rx.length
-                        ? `${c.rx.total.toLocaleString("ko-KR")}가지 중 계통별로 ${rx.length}가지`
-                        : `${rx.length}가지`}{" "}
-                      — 누르면 내 통·평수에 맞춰 알려 드려요
+                    <div style={{ fontWeight: 900, color: GREEN, display: "flex", alignItems: "center", gap: 6 }}>
+                      <Icon name="bottle" size={22} />
+                      <span>
+                        내 {cur.crop} {c.rx.target ?? c.name}에 등록된 약{" "}
+                        {c.rx.total && c.rx.total > rx.length
+                          ? `${c.rx.total.toLocaleString("ko-KR")}가지 중 계통별로 ${rx.length}가지`
+                          : `${rx.length}가지`}
+                      </span>
                     </div>
-                    <div style={{ fontSize: 14, color: "#666" }}>[ ] 안은 계통입니다. 같은 계통을 이어 치지 말고 번갈아 치세요.</div>
+                    <div style={{ fontSize: 14, color: C.sub }}>약을 누르면 내 통에 맞는 양이 나옵니다. 검은 딱지는 계통 — 번갈아 치세요.</div>
                     {rx.map(({ p, rot }, pi) => {
                       const u = p.uses[p.my_use_index ?? 0];
                       const dof = (p.maker ?? "").includes("도프");
@@ -1319,26 +1376,39 @@ export default function PhotoDoctorV2() {
                           data-testid={`rx-${ci}-${pi}`}
                           onClick={() => void openRx(p, c.rx?.target ?? c.name)}
                           disabled={loading}
-                          style={{ ...S.subBtn, textAlign: "left", fontSize: 17, marginTop: 8, opacity: rot ? 0.75 : 1 }}
+                          style={{ ...S.subBtn, textAlign: "left", fontSize: 17, marginTop: 8, padding: "10px 12px", border: `2px solid ${rot ? C.alert : dof ? GREEN : C.line}`, background: rot ? C.alertSoft : "#fff" }}
                         >
-                          <div style={{ fontWeight: 900 }}>
-                            {p.product_name}
-                            {dof ? " 🌱도프" : ""}
-                            {p.moa_code ? ` [${p.moa_code}]` : ""}
+                          <div style={{ fontWeight: 900, fontSize: 19, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <span>
+                              {p.product_name}
+                              {dof ? " 🌱도프" : ""}
+                              <span style={srOnly}>{p.moa_code ? ` [${p.moa_code}]` : ""}</span>
+                            </span>
+                            {p.moa_code && (
+                              <span aria-hidden="true" style={{ background: C.ink, color: "#fff", borderRadius: 6, padding: "1px 8px", fontSize: 14 }}>
+                                {p.moa_code}
+                              </span>
+                            )}
+                            {u?.drone && <Icon name="drone" size={20} color={C.sub} />}
                           </div>
-                          <div style={{ fontSize: 15, color: "#555" }}>
-                            {[
-                              p.variant,
-                              u?.dilution && `${u.dilution}`,
-                              typeof u?.phi_days === "number" && `수확 ${u.phi_days}일 전까지`,
-                              typeof u?.max_count === "number" && `${u.max_count}회 이내`,
-                              u?.drone ? "🚁 드론용" : null,
-                              p.source_label ? "제조사 자료" : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: 15, color: C.sub, fontWeight: 700, marginTop: 2 }}>
+                            {u?.dilution && (
+                              <span style={{ color: C.dose, display: "inline-flex", alignItems: "center", gap: 3 }}>
+                                <Icon name="drop" size={15} /> {u.dilution}
+                              </span>
+                            )}
+                            {typeof u?.phi_days === "number" && (
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                                <Icon name="calendar" size={15} /> 수확 {u.phi_days}일 전
+                              </span>
+                            )}
+                            {typeof u?.max_count === "number" && (
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                                <Icon name="repeat" size={15} /> {u.max_count}회
+                              </span>
+                            )}
                           </div>
-                          {rot && <div style={{ fontSize: 14, color: "#b91c1c" }}>⚠ 지난번 친 약과 같은 계통 — 되도록 다른 약을</div>}
+                          {rot && <div style={{ fontSize: 14, color: C.alert, fontWeight: 800 }}>지난번 친 약과 같은 계통 — 다른 약을 고르세요</div>}
                         </button>
                       );
                     })}
@@ -1361,17 +1431,20 @@ export default function PhotoDoctorV2() {
           })}
           {(
             [
-              ["✅ 지금 할 일", diag.now],
-              ["⛔ 하지 말 것", diag.dont],
-              ["🔍 꼭 확인할 것", diag.check],
+              ["✅ 지금 할 일", diag.now, "check", GREEN, C.leafSoft],
+              ["⛔ 하지 말 것", diag.dont, "cross", C.alert, C.alertSoft],
+              ["🔍 꼭 확인할 것", diag.check, "question", C.amber, C.amberSoft],
             ] as const
-          ).map(([title, list]) =>
+          ).map(([title, list, icon, tone, soft]) =>
             list.length > 0 ? (
-              <div key={title} style={S.card}>
-                <div style={{ fontWeight: 900 }}>{title}</div>
+              <div key={title} style={{ ...S.card, background: soft, boxShadow: "none" }}>
+                <div style={{ fontWeight: 900, color: tone }}>{title}</div>
                 {list.map((x, i) => (
-                  <div key={i} style={{ marginTop: 4 }}>
-                    · {x}
+                  <div key={i} style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "flex-start" }}>
+                    <span style={{ width: 26, height: 26, borderRadius: 13, background: tone, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <Icon name={icon} size={16} />
+                    </span>
+                    <span style={{ fontWeight: 700 }}>{x}</span>
                   </div>
                 ))}
               </div>
@@ -1380,9 +1453,9 @@ export default function PhotoDoctorV2() {
           <button style={S.bigBtn} data-testid="diag-save" disabled={diagSaved} onClick={() => void saveDiag()}>
             {diagSaved ? "✔ 일지에 남겼어요" : "📒 이 진단을 일지에 남기기"}
           </button>
-          <PhotoButtons testid="diag-again" disabled={loading} onFile={(f) => void runDiagnose([f])} />
-          <p style={{ fontSize: 14, color: "#555", marginTop: 12 }}>
-            사진 진단은 참고용입니다. 약 목록은 {officialSource || "공식 등록 자료"}와 제조사 자료에서 내 작물·병해충에 등록된 것만 보여 드립니다. 치기 전에 라벨을 한 번 더 확인하고, 애매하면 농업기술센터에 물어보세요.
+          <PhotoButtons testid="diag-again" tone={C.amber} disabled={loading} onFile={(f) => void runDiagnose([f])} />
+          <p style={{ fontSize: 13, color: C.sub, marginTop: 12 }}>
+            사진 진단은 참고용입니다. 약은 {officialSource || "공식 등록 자료"}와 제조사 자료에 등록된 것만 보여 드립니다. 애매하면 농업기술센터에 물어보세요.
           </p>
         </>
       )}
@@ -1425,50 +1498,74 @@ export default function PhotoDoctorV2() {
             </div>
           ) : (
             <div style={S.card}>
-              <div style={{ fontSize: 24, fontWeight: 900 }}>{label.product_name ?? "제품 이름을 읽지 못함"}</div>
-              <div style={{ color: "#555", fontSize: 16 }}>
-                {[label.category, label.maker, label.ingredient].filter(Boolean).join(" · ")}
-              </div>
-              {official && (
-                <div data-testid="official-badge" style={{ marginTop: 6, fontSize: 14, fontWeight: 800, color: GREEN }}>
-                  ✔ {label.source_label ?? `공식 등록 자료${officialSource ? ` (${officialSource})` : ""}`}
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.15 }}>{label.product_name ?? "제품 이름을 읽지 못함"}</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                    {label.category && <span style={{ background: GREEN, color: "#fff", borderRadius: 8, padding: "3px 10px", fontSize: 15, fontWeight: 800 }}>{label.category}</span>}
+                    {label.moa_code && (
+                      <span style={{ background: C.ink, color: "#fff", borderRadius: 8, padding: "3px 10px", fontSize: 15, fontWeight: 800 }}>
+                        <span style={srOnly}>계통(작용기작 표시기호): </span>
+                        <span aria-hidden="true">계통 </span>
+                        {label.moa_code}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              )}
-              {label.moa_code && (
-                <div style={{ marginTop: 6, fontWeight: 800 }}>계통(작용기작 표시기호): {label.moa_code}</div>
+                <button aria-label="🔊 읽어 주기" onClick={() => speak(label)} style={{ ...chip(false), width: 52, height: 52, padding: 0, fontSize: 24 }}>
+                  🔊
+                </button>
+              </div>
+              <div style={{ color: C.sub, fontSize: 15, marginTop: 8 }}>{[label.maker, label.ingredient].filter(Boolean).join(" · ")}</div>
+              {official && (
+                <div data-testid="official-badge" style={{ marginTop: 8, fontSize: 14, fontWeight: 800, color: GREEN, display: "flex", alignItems: "center", gap: 4 }}>
+                  <Icon name="check" size={18} />
+                  <span>
+                    <span style={srOnly}>✔ </span>
+                    {label.source_label ?? `공식 등록 자료${officialSource ? ` (${officialSource})` : ""}`}
+                  </span>
+                </div>
               )}
               {(
                 [
-                  ["어디에 쓰나", label.summary?.where],
-                  ["얼마나 쓰나", label.summary?.how_much],
-                  ["언제 치나", label.summary?.when],
-                  ["주의할 점", label.summary?.caution],
+                  ["field", "어디에 쓰나", label.summary?.where],
+                  ["drop", "얼마나 쓰나", label.summary?.how_much],
+                  ["calendar", "언제 치나", label.summary?.when],
                 ] as const
-              ).map(([k, v]) => (
-                <div key={k} style={{ marginTop: 12 }}>
-                  <div style={{ fontWeight: 900, color: GREEN }}>{k}</div>
-                  <div style={{ fontSize: 20, color: v ? "#111" : "#888" }}>{v ?? missing}</div>
+              ).map(([icon, k, v]) => (
+                <div key={k} style={{ display: "flex", gap: 10, marginTop: 12, alignItems: "flex-start" }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 12, background: C.leafSoft, color: GREEN, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <Icon name={icon} size={22} />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={srOnly}>{k}</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: v ? C.ink : "#888" }}>{v ?? missing}</div>
+                  </div>
                 </div>
               ))}
-              <button style={S.subBtn} onClick={() => speak(label)}>
-                🔊 읽어 주기
-              </button>
+              <div style={{ background: C.amberSoft, borderRadius: 14, padding: "10px 12px", marginTop: 12 }}>
+                <div style={{ fontWeight: 900, color: C.amber, fontSize: 15 }}>주의할 점</div>
+                <div style={{ fontSize: 16, color: label.summary?.caution ? C.ink : "#888" }}>{label.summary?.caution ?? missing}</div>
+              </div>
             </div>
           )}
 
           {chosenUse && (
             <div style={{ ...S.card, border: `2px solid ${GREEN}` }}>
-              <div style={{ fontWeight: 900 }}>
-                내 {cur.crop} 기준{chosenUse.target ? ` · ${chosenUse.target}` : ""}
-                {rig ? ` · ${rigLabel(rig)}` : ""}
+              <div style={{ fontWeight: 900, fontSize: 20, display: "flex", alignItems: "center", gap: 8 }}>
+                <Icon name={rigIcon(rig?.sprayer)} size={26} color={GREEN} />
+                <span>
+                  내 {cur.crop} 기준{chosenUse.target ? ` · ${chosenUse.target}` : ""}
+                  {rig ? ` · ${rigLabel(rig)}` : ""}
+                </span>
               </div>
               {rigs.length > 1 && (
                 <div style={{ margin: "8px 0" }}>
                   <div style={{ fontSize: 15, color: "#555" }}>무엇으로 치시나요?</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
                     {rigs.map((r, i) => (
-                      <button key={`${r.sprayer}-${r.tankL}-${i}`} data-testid={`rig-${i}`} style={chip(rigIdx === i)} onClick={() => pickRig(i)}>
-                        {r.sprayer === "드론" ? "🚁 " : ""}
+                      <button key={`${r.sprayer}-${r.tankL}-${i}`} data-testid={`rig-${i}`} style={{ ...chip(rigIdx === i), display: "flex", alignItems: "center", gap: 6 }} onClick={() => pickRig(i)}>
+                        <Icon name={rigIcon(r.sprayer)} size={22} />
                         {rigLabel(r)}
                       </button>
                     ))}
@@ -1495,22 +1592,43 @@ export default function PhotoDoctorV2() {
                   </div>
                 </div>
               )}
-              <div>
-                {[
-                  chosenUse.dilution && `희석 ${chosenUse.dilution}`,
-                  chosenUse.timing,
-                  typeof chosenUse.max_count === "number" && `${chosenUse.max_count}회 이내`,
-                  typeof chosenUse.phi_days === "number" && `수확 ${chosenUse.phi_days}일 전까지`,
-                ]
-                  .filter(Boolean)
-                  .join(" / ") || missing}
-              </div>
-              {dose.map((d, i) => (
-                <div key={d} data-testid={`plan-${i}`} style={{ fontSize: i < 2 ? 21 : 18, fontWeight: 900, marginTop: 6 }}>
-                  {i === 0 ? "🧮 " : "👉 "}
-                  {d}
+              {/* 화면 읽어 주기용 글 (눈에는 아래 그림으로 보인다) */}
+              <div style={srOnly}>
+                <div>
+                  {[
+                    chosenUse.dilution && `희석 ${chosenUse.dilution}`,
+                    chosenUse.timing,
+                    typeof chosenUse.max_count === "number" && `${chosenUse.max_count}회 이내`,
+                    typeof chosenUse.phi_days === "number" && `수확 ${chosenUse.phi_days}일 전까지`,
+                  ]
+                    .filter(Boolean)
+                    .join(" / ") || missing}
                 </div>
-              ))}
+                {dose.map((d, i) => (
+                  <div key={d} data-testid={`plan-${i}`}>
+                    {i === 0 ? "🧮 " : "👉 "}
+                    {d}
+                  </div>
+                ))}
+              </div>
+              {plan?.viz && plan.viz.kind !== "granule" && <TankDose viz={plan.viz} sprayer={rig?.sprayer} />}
+              {plan?.viz && plan.viz.kind !== "granule" && <TankRow viz={plan.viz} />}
+              {plan?.viz?.kind === "granule" && (
+                <div style={{ background: C.doseSoft, borderRadius: 14, padding: 12, marginTop: 10, display: "flex", alignItems: "center", gap: 10 }}>
+                  <Icon name="field" size={30} color={C.dose} />
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: C.sub }}>{plan.viz.area.toLocaleString("ko-KR")}평에 뿌리는 양</div>
+                    <div style={{ fontSize: 32, fontWeight: 900, lineHeight: 1.1 }}>{plan.viz.total}</div>
+                  </div>
+                </div>
+              )}
+              <SafetyTiles dilution={plan?.viz ? null : chosenUse.dilution} phiDays={chosenUse.phi_days} maxCount={chosenUse.max_count} used={usedCount} />
+              {chosenUse.timing && (
+                <div style={{ display: "flex", gap: 8, marginTop: 10, fontSize: 16, color: C.sub, fontWeight: 700 }} aria-hidden="true">
+                  <Icon name="calendar" size={20} color={GREEN} />
+                  <span>{chosenUse.timing}</span>
+                </div>
+              )}
               {plan?.blocked && (
                 <div data-testid="plan-blocked" style={{ ...S.warn, marginTop: 8 }}>
                   {plan.blocked}
@@ -1526,9 +1644,9 @@ export default function PhotoDoctorV2() {
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                   {(
                     [
-                      ["어릴 때 (적게)", 0.7],
-                      ["보통", 1],
-                      ["다 컸을 때 (많이)", 1.4],
+                      ["🌱 어림", 0.7],
+                      ["🌿 보통", 1],
+                      ["🌳 다 큼", 1.4],
                     ] as const
                   ).map(([name, v]) => (
                     <button key={name} data-testid={`water-${v}`} onClick={() => setWaterAdj(v)} style={{ ...chip(waterAdj === v), flex: 1, fontSize: 15 }}>
@@ -1537,7 +1655,7 @@ export default function PhotoDoctorV2() {
                   ))}
                 </div>
               )}
-              {plan?.basis && <div style={{ fontSize: 14, color: "#666", marginTop: 6 }}>{plan.basis}</div>}
+              {plan?.basis && <div style={{ fontSize: 13, color: C.sub, marginTop: 6 }}>{plan.basis}</div>}
               {rigs.length === 0 && dose.length > 0 && (
                 <button style={{ ...S.subBtn, fontSize: 16 }} onClick={() => openFieldForm(cur)}>
                   내 약통 크기 알려 주기 (지금은 20L로 계산)
@@ -1563,8 +1681,10 @@ export default function PhotoDoctorV2() {
           {label.readable && weatherCard}
 
           {label.uses.length > 0 && (
-            <div style={S.card}>
-              <div style={{ fontWeight: 900 }}>{label.source_label ? "제조사 사용법 (전체)" : official ? "공식 등록 사용 표 (전체)" : "라벨의 사용 표 (전체)"}</div>
+            <details style={S.card}>
+              <summary style={{ fontWeight: 900, minHeight: 32 }}>
+                {label.source_label ? "제조사 사용법 (전체)" : official ? "공식 등록 사용 표 (전체)" : "라벨의 사용 표 (전체)"} · {label.uses.length}줄
+              </summary>
               {label.uses.map((u, i) => (
                 <div key={i} style={{ borderTop: i ? "1px solid #e5e7eb" : "none", padding: "8px 0", fontSize: 17 }}>
                   <b>{u.crop}</b>
@@ -1581,7 +1701,7 @@ export default function PhotoDoctorV2() {
                   </div>
                 </div>
               ))}
-            </div>
+            </details>
           )}
 
           {!official && (label.need_more || label.uses.length === 0) && labelFiles.length < 2 && (
@@ -1765,7 +1885,12 @@ export default function PhotoDoctorV2() {
       {mode === "saved" && saved && (
         <>
           <div style={{ ...S.card, textAlign: "center" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>✅ 일지에 남겼습니다</div>
+            <div style={{ width: 64, height: 64, borderRadius: 32, background: GREEN, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 8px" }}>
+              <Icon name="check" size={40} />
+            </div>
+            <div style={{ fontSize: 22, fontWeight: 900 }}>
+              <span style={srOnly}>✅ </span>일지에 남겼습니다
+            </div>
             <div>
               {niceDate(saved.date)} · {saved.field}
               {saved.product ? ` · ${saved.product}` : ""}
@@ -1775,8 +1900,23 @@ export default function PhotoDoctorV2() {
 
           {saved.kind === "spray" && typeof saved.phiDays === "number" && saved.phiDays > 0 && (
             <div style={S.card}>
-              <b>📅 수확은 {niceDate(addDays(saved.date, saved.phiDays))}부터</b>
-              <div>라벨 기준: 수확 {saved.phiDays}일 전까지 사용</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }} aria-hidden="true">
+                <div style={{ textAlign: "center" }}>
+                  <div style={{ width: 18, height: 18, borderRadius: 9, background: C.dose, margin: "0 auto" }} />
+                  <div style={{ fontSize: 14, fontWeight: 800, color: C.sub }}>오늘 침</div>
+                </div>
+                <div style={{ flex: 1, height: 6, borderRadius: 3, background: `repeating-linear-gradient(90deg, ${C.alert} 0 10px, transparent 10px 16px)`, marginBottom: 20 }} />
+                <div style={{ fontSize: 15, fontWeight: 900, color: C.alert, marginBottom: 20 }}>{saved.phiDays}일 수확 금지</div>
+                <div style={{ flex: 1, height: 6, borderRadius: 3, background: `repeating-linear-gradient(90deg, ${C.alert} 0 10px, transparent 10px 16px)`, marginBottom: 20 }} />
+                <div style={{ textAlign: "center" }}>
+                  <div style={{ width: 18, height: 18, borderRadius: 9, background: GREEN, margin: "0 auto" }} />
+                  <div style={{ fontSize: 14, fontWeight: 800, color: GREEN }}>수확</div>
+                </div>
+              </div>
+              <div style={{ fontSize: 24, fontWeight: 900, textAlign: "center", marginTop: 6 }}>
+                <span style={srOnly}>📅 </span>수확은 {niceDate(addDays(saved.date, saved.phiDays))}부터
+              </div>
+              <div style={srOnly}>라벨 기준: 수확 {saved.phiDays}일 전까지 사용</div>
             </div>
           )}
 

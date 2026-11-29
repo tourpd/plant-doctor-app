@@ -266,6 +266,19 @@ export type SprayPlan = {
   waterL: number | null; // 이번에 필요한 물(희석액) 양
   basis: string; // 물량이 어디서 나온 숫자인지
   blocked: string; // 계산하면 안 되는 이유 (드론 미등록 등)
+  viz?: PlanViz; // 그림으로 보여 줄 숫자
+};
+
+/** 화면 그림(통·방울·밭)에 쓰는 숫자 */
+export type PlanViz = {
+  kind: "tank" | "drone" | "granule";
+  tankL: number;
+  perTank: string; // 한 통에 넣는 약 ("20ml(g)")
+  dilution: number; // 몇 배
+  area: number; // 평 (없으면 0)
+  waterL: number; // 밭 전체에 드는 물·희석액 (없으면 0)
+  total: string; // 밭 전체에 드는 약
+  tanks: number; // 통 수 (소수 포함)
 };
 
 function fmtAmt(mlOrG: number): string {
@@ -334,9 +347,21 @@ export function sprayPlan(
       const flights = Math.ceil(liquid / tank - 0.02);
       lines.push(`내 밭 ${fmt(area)}평 → 뿌릴 양 약 ${fmt(liquid)}L, ${name} ${fmtAmt((liquid * 1000) / x)}`);
       lines.push(flights <= 1 ? "한 번 비행으로 끝납니다" : `${fmt(tank)}L 통으로 ${flights}번 떠야 합니다`);
-      return { lines, waterL: liquid, basis: `등록 기준: 10a당 ${fmt(per10a)}L`, blocked: "" };
+      return {
+        lines,
+        waterL: liquid,
+        basis: `등록 기준: 10a당 ${fmt(per10a)}L`,
+        blocked: "",
+        viz: { kind: "drone", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area, waterL: liquid, total: fmtAmt((liquid * 1000) / x), tanks: liquid / tank },
+      };
     }
-    return { lines, waterL: null, basis: `등록 기준: 10a당 ${fmt(per10a)}L`, blocked: "" };
+    return {
+      lines,
+      waterL: null,
+      basis: `등록 기준: 10a당 ${fmt(per10a)}L`,
+      blocked: "",
+      viz: { kind: "drone", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area: 0, waterL: 0, total: "", tanks: 0 },
+    };
   }
 
   // 물에 타서 뿌리는 약
@@ -357,16 +382,36 @@ export function sprayPlan(
           : learned
             ? `물량은 이 밭에서 실제로 쓴 기록 기준(300평당 약 ${fmt(learned)}L)`
             : `물량은 일반 기준(300평당 약 ${fmt(per10a)}L)입니다. 치고 나서 실제로 쓴 물을 적으면 다음부터 내 밭에 맞춰 계산합니다`;
-      return { lines, waterL: water, basis, blocked: "" };
+      return {
+        lines,
+        waterL: water,
+        basis,
+        blocked: "",
+        viz: { kind: "tank", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area, waterL: water, total: fmtAmt((water * 1000) / x), tanks: water / tank },
+      };
     }
-    return { lines, waterL: null, basis: "", blocked: "" };
+    return {
+      lines,
+      waterL: null,
+      basis: "",
+      blocked: "",
+      viz: { kind: "tank", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area: 0, waterL: 0, total: "", tanks: 0 },
+    };
   }
 
   // 입제처럼 물에 타지 않고 면적당 양으로 주는 것
   if (use.per_10a_amount && use.per_10a_amount > 0) {
     const u = use.per_10a_unit ?? "";
     if (area) lines.push(`내 밭 ${fmt(area)}평 → ${name} 약 ${fmt(use.per_10a_amount * ratio)}${u}`);
-    return { lines, waterL: null, basis: `기준: 10a(약 300평)당 ${fmt(use.per_10a_amount)}${u}`, blocked: "" };
+    return {
+      lines,
+      waterL: null,
+      basis: `기준: 10a(약 300평)당 ${fmt(use.per_10a_amount)}${u}`,
+      blocked: "",
+      viz: area
+        ? { kind: "granule", tankL: 0, perTank: "", dilution: 0, area, waterL: 0, total: `${fmt(use.per_10a_amount * ratio)}${u}`, tanks: 0 }
+        : undefined,
+    };
   }
   return { lines: [], waterL: null, basis: "", blocked: "" };
 }

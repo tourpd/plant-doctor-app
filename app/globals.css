@@ -90,3 +90,11 @@ input::placeholder {
   justify-content: center;
   z-index: 10;
 }
+/* 새 포토닥터(/v2): 글자색은 감싼 상자의 색을 따른다 */
+.pd2 div,
+.pd2 span {
+  color: inherit;
+}
+.pd2 summary {
+  cursor: pointer;
+}
