@@ -5,8 +5,8 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { normalizeImage } from "../../../../lib/serverImage";
 import { aiFailure, errCode, isSpendLimit, safeJsonParse } from "../../../v2/lib/aiUtil";
-import { OFFICIAL_SOURCE, diversifyByMoa } from "../../../v2/lib/official";
-import { findForTarget } from "../../../v2/lib/officialFetch";
+import { diversifyByMoa } from "../../../v2/lib/official";
+import { findForTarget, officialSource } from "../../../v2/lib/officialFetch";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -172,7 +172,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       ok: true,
-      source: OFFICIAL_SOURCE,
+      source: officialSource(),
       diagnosis: {
         readable: parsed.readable !== false,
         retake: parsed.retake ?? null,

@@ -1,8 +1,7 @@
 // app/api/v2/product/route.ts
 // 제품 이름(상표명)으로 공식 등록 사용법을 찾는다. AI를 쓰지 않아 비용이 들지 않는다.
 import { NextResponse } from "next/server";
-import { OFFICIAL_SOURCE } from "../../../v2/lib/official";
-import { fetchRows, findForTarget, findOfficial } from "../../../v2/lib/officialFetch";
+import { fetchRows, findForTarget, findOfficial, hasOfficialKey, officialSource } from "../../../v2/lib/officialFetch";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
@@ -13,7 +12,7 @@ export async function GET(req: Request) {
   const crop = (sp.get("crop") ?? "").replace(/[\r\n]/g, " ").trim().slice(0, 30);
   // 점검용: 자료 원문 중 특정 글자가 든 줄만 본다 (열쇠는 내보내지 않는다)
   const grep = (sp.get("grep") ?? "").slice(0, 20);
-  if (grep && process.env.MAFRA_API_KEY) {
+  if (grep && hasOfficialKey()) {
     const rows = await fetchRows(q.replace(/\s+/g, "")).catch(() => []);
     const hit = rows.filter((x) => JSON.stringify(x).includes(grep)).slice(0, 6);
     return NextResponse.json({
@@ -56,7 +55,7 @@ export async function GET(req: Request) {
   // 한 번에 너무 많이 보내지 않는다 (두 글자 검색은 수십 개가 나올 수 있다)
   return NextResponse.json({
     ok: true,
-    source: OFFICIAL_SOURCE,
+    source: officialSource(),
     total: r.products.length,
     products: r.products.slice(0, 30),
   });

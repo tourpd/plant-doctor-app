@@ -3,8 +3,8 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { normalizeImage } from "../../../../lib/serverImage";
-import { OFFICIAL_SOURCE, pickVariant } from "../../../v2/lib/official";
-import { findOfficial } from "../../../v2/lib/officialFetch";
+import { pickVariant } from "../../../v2/lib/official";
+import { findOfficial, officialSource } from "../../../v2/lib/officialFetch";
 import { errCode, errDetail, isSpendLimit, safeJsonParse } from "../../../v2/lib/aiUtil";
 
 export const runtime = "nodejs";
@@ -192,7 +192,7 @@ export async function POST(req: Request) {
           return NextResponse.json({
             ok: true,
             label: parsed,
-            official: { source: OFFICIAL_SOURCE, products: exact.slice(0, 12), picked: pickVariant(exact, hint) },
+            official: { source: officialSource(), products: exact.slice(0, 12), picked: pickVariant(exact, hint) },
           });
         }
       }

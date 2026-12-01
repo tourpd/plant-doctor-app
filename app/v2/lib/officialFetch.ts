@@ -3,7 +3,12 @@
 // 인증키는 Vercel 환경변수 MAFRA_API_KEY 에만 둔다.
 import { findMakerForTarget, findMakerProducts } from "./makerProducts";
 import { matchUseIndex } from "./logic";
-import { rowsToProducts } from "./official";
+import { OFFICIAL_SOURCE, rowsToProducts } from "./official";
+import { PSIS_SOURCE, fetchPsisRows, hasPsisKey } from "./psisFetch";
+
+/** 공식 등록 자료 열쇠가 하나라도 있는지. PSIS(전체 등록부)가 있으면 그것을 먼저 쓴다 */
+export const hasOfficialKey = (): boolean => hasPsisKey() || Boolean(process.env.MAFRA_API_KEY);
+export const officialSource = (): string => (hasPsisKey() ? PSIS_SOURCE : OFFICIAL_SOURCE);
 import type { OfficialProduct, OfficialRow } from "./official";
 
 // 시험할 때만 MAFRA_API_URL로 바꾼다
@@ -26,6 +31,12 @@ async function fetchRowsBy(filters: Record<string, string>): Promise<OfficialRow
   const cacheKey = JSON.stringify(filters);
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.rows;
+  if (hasPsisKey()) {
+    const rows = await fetchPsisRows(filters);
+    if (cache.size > 300) cache.clear();
+    cache.set(cacheKey, { at: Date.now(), rows });
+    return rows;
+  }
 
   const key = process.env.MAFRA_API_KEY as string;
   const query = Object.entries(filters)
@@ -63,7 +74,7 @@ export async function findOfficial(rawName: string, crop = ""): Promise<Official
   // 영양제·비료처럼 공식 등록 자료에 없는 제품은 제조사 자료에서 먼저 찾는다 (열쇠가 없어도 된다)
   const maker = findMakerProducts(cleanName(rawName), crop);
   if (maker.length > 0) return { ok: true, products: maker };
-  if (!process.env.MAFRA_API_KEY) return { ok: false, code: "no-key" };
+  if (!hasOfficialKey()) return { ok: false, code: "no-key" };
   const name = cleanName(rawName).replace(/\s+/g, "");
   if (name.length < 2) return { ok: false, code: "bad-name" };
   try {
@@ -78,7 +89,7 @@ export async function findOfficial(rawName: string, crop = ""): Promise<Official
     return { ok: true, products };
   } catch (e) {
     const msg = String((e as { message?: string })?.message ?? e);
-    return { ok: false, code: "upstream", detail: msg.replace(/apiKey=[^&\s]+/g, "apiKey=***").slice(0, 160) };
+    return { ok: false, code: "upstream", detail: msg.replace(/apiKey=[^&\s]+/gi, "apiKey=***").slice(0, 160) };
   }
 }
 
@@ -104,7 +115,7 @@ export async function findForTarget(crop: string, rawTarget: string): Promise<Ta
   // 제조사 자료(도프 등)는 열쇠 없이도 찾는다
   const maker = findMakerForTarget(crop, target);
   if (target.length < 2 || c.length < 1) return { ok: false, code: "bad-name", products: maker };
-  if (!process.env.MAFRA_API_KEY) return { ok: false, code: "no-key", products: maker };
+  if (!hasOfficialKey()) return { ok: false, code: "no-key", products: maker };
   try {
     const rows = await fetchRowsBy({ C_CROP_NM: c, C_APLCN_DSINST_NM: target });
     const products = rowsToProducts(rows, crop).map((p) => {
@@ -117,7 +128,7 @@ export async function findForTarget(crop: string, rawTarget: string): Promise<Ta
     return {
       ok: false,
       code: "upstream",
-      detail: msg.replace(/apiKey=[^&\s]+/g, "apiKey=***").slice(0, 160),
+      detail: msg.replace(/apiKey=[^&\s]+/gi, "apiKey=***").slice(0, 160),
       products: maker,
     };
   }
