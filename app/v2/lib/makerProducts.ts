@@ -34,6 +34,7 @@ type MakerEntry = {
   crops: string; // 카탈로그의 대상 작물 설명
   rows?: MakerRow[];
   uses?: MakerUse[];
+  powder?: boolean; // 가루 제품이면 양을 g으로 보여 준다
   caution: string;
 };
 
@@ -301,6 +302,163 @@ const ENTRIES: MakerEntry[] = [
     ],
     caution: "저온장애·고온장애 등 환경 스트레스로 생긴 장해를 풀 때 씁니다",
   },
+  // ── 아래는 한국농수산TV 쇼핑몰(kaftv24.cafe24.com) 상품 설명의 사용방법 표를 그대로 옮긴 것 (2026-12-01).
+  //    "500~1,000배"처럼 범위로 적힌 것은 계산에 묽은 쪽 배수를 쓰고, 범위는 글로 함께 보여 준다.
+  {
+    name: "총나와",
+    aliases: ["총 나와"],
+    maker: "㈜도프",
+    category: "총채벌레 유인 보조제",
+    ingredient: "총채벌레를 유인하는 당류·천연 유인 성분",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "모든 작물",
+    uses: [
+      { way: "잎에 뿌리기(엽면시비) — 관주는 안 됨", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "총채벌레가 생기는 시기 · 살충제(작물보호제)와 함께 섞어서" },
+    ],
+    caution: "살충 효과가 없는 보조 제품이니 반드시 전문 살충제와 섞어 쓰세요 · 쓰기 전에 충분히 흔드세요 · 권장보다 진하게 쓰지 마세요",
+  },
+  {
+    name: "싹쓰리충 골드",
+    aliases: ["싹쓰리충골드", "싹쓰리층 골드", "싹쓰리층골드", "싹쓰리-충 골드"],
+    maker: "㈜도프",
+    category: "유기농업자재(해충 관리)",
+    ingredient: "고삼 추출물·할미꽃 추출물",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "사과(응애)·고추(목화진딧물)",
+    uses: [
+      { way: "잎·줄기에 뿌리기(경엽처리) — 사과 응애, 고추 목화진딧물", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "발생 초기 7일 간격 2회 · 물 1말(20L)에 20ml" },
+    ],
+    caution: "쓰기 전에 반드시 흔드세요 · 고추·무·들깨·상추·토마토 약해 시험에서 약해가 없었습니다(제조사 자료)",
+  },
+  {
+    name: "플라워나라",
+    aliases: ["플라워 나라"],
+    maker: "㈜도프",
+    category: "영양제",
+    ingredient: "프롤린·붕소·인산 등",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "사과·배·포도·복숭아·감귤 등 과수류, 딸기·고추·토마토·가지·오이·참외 등 과채류",
+    uses: [
+      { way: "과수류 — 잎에 뿌리기", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "개화 전부터 만개 때까지 · 500~1,000배(물 1말에 20~40ml) · 7~10일 간격 2회" },
+      { way: "과채류 — 잎에 뿌리기", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "꽃눈 분화기와 첫 꽃 필 때부터 주기적으로 · 500~1,000배(물 1말에 20~40ml) · 7~10일 간격 3~4회" },
+    ],
+    caution: "이상고온이나 가뭄이 심할 때는 묽게(1,000배) 쓰세요 · 침전물이 생길 수 있으니 흔들어 쓰세요 · 섞어 쓰기 의심되는 약제는 조금 먼저 시험하세요",
+  },
+  {
+    name: "씨에스타",
+    aliases: ["씨에스타 500ml", "씨에스타 1L"],
+    maker: "㈜도프",
+    category: "영양제",
+    ingredient: "해조추출물(아스코필럼 노도섬) 50% 이상 + 천연 식물 추출물",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "모든 작물",
+    uses: [
+      { way: "잎에 뿌리기(엽면시비)", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "500~1,000배(물 1말에 20~40ml) · 2~4회(7~14일 간격)" },
+      { way: "물 줄 때 섞어 주기(관주)", dilution_x: null, per_10a_amount: 750, per_10a_unit: "ml", timing: "200평에 500ml · 2~4회(7~14일 간격)" },
+    ],
+    caution: "특이한 제품과 섞을 때는 조금 먼저 시험하세요 · 이른 아침이나 늦은 오후에 뿌리세요 · 생육 상태에 따라 양과 횟수를 조절하세요",
+  },
+  {
+    name: "메가파워칼40",
+    powder: true,
+    aliases: ["메가파워칼 40", "메가파워칼"],
+    maker: "㈜도프",
+    category: "영양제",
+    ingredient: "수용성 칼슘 40% + 아미노산 2.5% + 리그닌설포네이트 2.5%",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "과수류·과채류·구근류·엽채류·곡물류 등",
+    uses: [
+      { way: "잎에 뿌리기(엽면시비)", dilution_x: 2000, per_10a_amount: null, per_10a_unit: null, timing: "1,000~2,000배(1kg을 물 50~100말에) · 7~14일 간격 · 과수 착과 후~수확기, 과채 육묘기·활착기·비대기·수확기, 마늘·양파·감자 구근 형성 후~수확기, 배추·상추 활착 후~수확기" },
+      { way: "물 줄 때 섞어 주기(관주)", dilution_x: null, per_10a_amount: 1.5, per_10a_unit: "kg", timing: "100~200평에 1kg · 7~10일 간격" },
+    ],
+    caution: "황·인산이 든 제품과는 섞지 마세요 · 생육 상태에 따라 양과 횟수를 조절하세요 · 피부·눈에 닿지 않게 하세요",
+  },
+  {
+    name: "아미 칼붕마",
+    aliases: ["아미칼붕마", "칼붕마"],
+    maker: "㈜도프",
+    category: "영양제",
+    ingredient: "프리 아미노산 20% + 칼슘(CaO) 10% + 마그네슘(MgO) 2% + 붕소(B2O3) 1%",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "과수류·채소류·화훼류·특용작물 등 전 작물",
+    uses: [
+      { way: "잎에 뿌리기(엽면시비)", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "전 생육기, 칼슘 보충이 필요할 때 · 1,000배(500ml를 물 25말에) · 7~14일 간격 2~3회" },
+      { way: "물 줄 때 섞어 주기(관주)", dilution_x: null, per_10a_amount: 750, per_10a_unit: "ml", timing: "200평에 500ml(또는 1,000배 희석액) · 7~14일 간격 2~3회" },
+    ],
+    caution: "인산계·황산계 제제, 알칼리성·동제 자재와 섞지 마세요 · 이른 아침이나 늦은 오후에 뿌리세요 · 권장량을 지키세요",
+  },
+  {
+    name: "하이CaO 23",
+    aliases: ["하이CaO23", "하이cao", "하이카오23", "하이카오 23", "하이CaO"],
+    maker: "㈜도프",
+    category: "영양제",
+    ingredient: "칼슘 23% 이상 + 아미노산·유기산·붕소·몰리브덴",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "과수류·과채류·구근류·엽채류·콩·잔디·인삼·도라지 등 전 작물",
+    uses: [
+      { way: "잎에 뿌리기(엽면시비)", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "전 생육기, 칼슘 보충이 필요할 때 · 1,000배(1L를 물 50말에) · 7~14일 간격 2~3회" },
+      { way: "물 줄 때 섞어 주기(관주)", dilution_x: null, per_10a_amount: 1.5, per_10a_unit: "L", timing: "1,500~2,000평에 10L(또는 1,000배 희석액) · 7~14일 간격 2~3회" },
+    ],
+    caution: "인산계·황산계 제제, 알칼리성·동제 자재와 섞지 마세요 · 이른 아침이나 늦은 오후에 뿌리세요 · 권장량을 지키세요",
+  },
+  {
+    name: "청명탄",
+    aliases: ["청명 탄"],
+    maker: "㈜도프",
+    category: "이끼·청태 관리 자재",
+    ingredient: "천연물 원료",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "과수류·채소류·화훼류·수도작·특용작물·잔디 등 전 작물",
+    uses: [
+      { way: "이끼·청태가 이미 생겼을 때 — 잎에 뿌리기", dilution_x: 200, per_10a_amount: null, per_10a_unit: null, timing: "200배(500ml를 물 5말에) 희석액을 100평에 충분히 · 7~14일 간격 또는 필요할 때" },
+      { way: "예방·초기 대처(잔디·작물 관리) — 잎에 뿌리기", dilution_x: 400, per_10a_amount: null, per_10a_unit: null, timing: "400배(500ml를 물 10말에) 희석액을 100평에 충분히 · 7~14일 간격 또는 필요할 때" },
+    ],
+    caution: "특이한 제제와 섞을 때는 조금 먼저 시험하세요 · 이른 아침이나 늦은 오후에 뿌리세요 · 권장량을 지키세요",
+  },
+  {
+    name: "육묘짱",
+    powder: true,
+    aliases: ["육묘 짱"],
+    maker: "㈜도프",
+    category: "비료",
+    ingredient: "NPK 20-10-20 + 고토(MgO) + 미량요소(육묘 전용 관주비료)",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "담배·고추·배추 등 전 작물 육묘기",
+    uses: [
+      { way: "잎에 뿌리기(엽면시비)", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "1,000배액 · 7일 간격" },
+      { way: "물 줄 때 섞어 주기(관주)", dilution_x: null, per_10a_amount: 1, per_10a_unit: "kg", timing: "300평에 1kg · 7일 간격" },
+    ],
+    caution: "알칼리성 제제나 칼슘이 든 제품과는 섞지 마세요 · 피부·눈에 닿지 않게 하세요",
+  },
+  {
+    name: "배추 결구대장",
+    powder: true,
+    aliases: ["결구대장", "배추결구대장", "도프 배추 결구대장"],
+    maker: "㈜도프",
+    category: "비료",
+    ingredient: "질소 7·가리 27·칼슘 10·마그네슘 4·붕소 1·아미노산 3 (제4종 복합비료, 분말)",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "배추·양배추·양상추, 엽채류 및 기타 전 작물",
+    uses: [
+      { way: "잎에 뿌리기(엽면시비)", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "500~1,000배(물 20L에 20~40g) · 7~14일 간격 · 전 생육기 1~3회 또는 필요할 때" },
+      { way: "흙에 주기·물 줄 때 섞어 주기(토양시비·관주)", dilution_x: null, per_10a_amount: 1, per_10a_unit: "kg", timing: "300평에 1~1.5kg" },
+    ],
+    caution: "포장의 주의사항을 함께 확인하세요",
+  },
+  {
+    name: "멀티피드 부스터",
+    powder: true,
+    aliases: ["멀티피드부스터", "멀티피드", "부스터"],
+    maker: "㈜한국농자재(수입·판매)",
+    category: "비료",
+    ingredient: "4종 복합비료(엽면시비 전용)",
+    source: "한국농수산TV 쇼핑몰 상품 설명(제조사 제공)",
+    crops: "마늘·양파·노지작물",
+    uses: [
+      { way: "잎에 뿌리기(엽면시비)", dilution_x: 500, per_10a_amount: null, per_10a_unit: null, timing: "500배(물 1,000L에 2kg) · 마늘: 월동 후 새잎 나올 때·초기 생육 회복기·구 비대 전 / 양파: 정식 후 활착기·월동 후 생육 재개기·구 비대 초기 / 노지작물: 초기 생육이 느릴 때·월동 후 회복기" },
+    ],
+    caution: "작물의 생육 상태에 따라 양을 가감하세요 · 쓰고 남은 비료는 밀봉해 그늘진 곳에 두세요",
+  },
 ];
 
 const norm = (v: string): string => v.replace(/\s+/g, "").toLowerCase();
@@ -368,7 +526,7 @@ export function findMakerProducts(rawName: string, crop = ""): OfficialProduct[]
       summary: {
         where: e.crops,
         how_much: first?.dilution_x
-          ? `물에 ${first.dilution_x.toLocaleString("ko-KR")}배로 타서 (물 20L에 ${Math.round(20000 / first.dilution_x)}ml)`
+          ? `물에 ${first.dilution_x.toLocaleString("ko-KR")}배로 타서 (물 20L에 ${Math.round(20000 / first.dilution_x)}${e.powder ? "g" : "ml"})`
           : null,
         when: first?.timing ?? null,
         caution: e.caution,
