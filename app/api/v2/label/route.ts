@@ -192,7 +192,7 @@ export async function POST(req: Request) {
           return NextResponse.json({
             ok: true,
             label: parsed,
-            official: { source: officialSource(), products: await withTox(exact.slice(0, 12)), picked: pickVariant(exact, hint) },
+            official: { source: found.source ?? officialSource(), products: await withTox(exact.slice(0, 12)), picked: pickVariant(exact, hint) },
           });
         }
       }

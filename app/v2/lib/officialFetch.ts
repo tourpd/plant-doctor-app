@@ -16,9 +16,10 @@ const ENDPOINT = process.env.MAFRA_API_URL || "https://ax.mafra.go.kr/portal/api
 const API_NO = "API000000070";
 const TTL_MS = 6 * 60 * 60 * 1000; // 등록 자료는 자주 바뀌지 않아 6시간 기억해 둔다
 const cache = new Map<string, { at: number; rows: OfficialRow[] }>();
+const fromMafra = new Set<string>(); // PSIS에 없어 예전 자료에서 찾은 검색
 
 export type OfficialResult =
-  | { ok: true; products: OfficialProduct[] }
+  | { ok: true; products: OfficialProduct[]; source?: string }
   | { ok: false; code: "no-key" | "bad-name" | "upstream"; detail?: string };
 
 /** 검색어 정리: 줄바꿈·기호를 빼고 30자까지 */
@@ -33,11 +34,14 @@ async function fetchRowsBy(filters: Record<string, string>): Promise<OfficialRow
   if (hit && Date.now() - hit.at < TTL_MS) return hit.rows;
   if (hasPsisKey()) {
     const rows = await fetchPsisRows(filters);
-    if (cache.size > 300) cache.clear();
-    cache.set(cacheKey, { at: Date.now(), rows });
-    return rows;
+    // PSIS는 농약만 있다. 유기농업자재(싹쓰리충 골드 등)는 예전 자료(병해충별 자재 정보)에 있으므로, 없으면 거기서 한 번 더 찾는다
+    if (rows.length > 0 || !process.env.MAFRA_API_KEY) {
+      if (cache.size > 300) cache.clear();
+      cache.set(cacheKey, { at: Date.now(), rows });
+      return rows;
+    }
+    fromMafra.add(cacheKey);
   }
-
   const key = process.env.MAFRA_API_KEY as string;
   const query = Object.entries(filters)
     .map(([k, v]) => `&${k}=${encodeURIComponent(v)}`)
@@ -69,6 +73,11 @@ export async function fetchRows(name: string): Promise<OfficialRow[]> {
   return fetchRowsBy({ C_BRAND_NM: name });
 }
 
+/** 그 상표 검색이 실제로 어느 자료에서 나왔는지 (출처 표시용) */
+export function sourceOfName(name: string): string {
+  return fromMafra.has(JSON.stringify({ C_BRAND_NM: name })) ? OFFICIAL_SOURCE : officialSource();
+}
+
 /** 상표명(일부만 넣어도 됨)으로 공식 등록 제품을 찾는다 */
 export async function findOfficial(rawName: string, crop = ""): Promise<OfficialResult> {
   // 영양제·비료처럼 공식 등록 자료에 없는 제품은 제조사 자료에서 먼저 찾는다 (열쇠가 없어도 된다)
@@ -86,7 +95,7 @@ export async function findOfficial(rawName: string, crop = ""): Promise<Official
     // 이름이 똑같은 제품을 먼저
     const same = (p: OfficialProduct) => p.product_name.replace(/\s+/g, "") === name;
     products.sort((a, b) => Number(same(b)) - Number(same(a)));
-    return { ok: true, products };
+    return { ok: true, products, source: rows.length > 0 && (sourceOfName(name) === OFFICIAL_SOURCE || sourceOfName(spaced) === OFFICIAL_SOURCE) ? OFFICIAL_SOURCE : officialSource() };
   } catch (e) {
     const msg = String((e as { message?: string })?.message ?? e);
     return { ok: false, code: "upstream", detail: msg.replace(/apiKey=[^&\s]+/gi, "apiKey=***").slice(0, 160) };

@@ -64,7 +64,7 @@ export async function GET(req: Request) {
   // 한 번에 너무 많이 보내지 않는다 (두 글자 검색은 수십 개가 나올 수 있다)
   return NextResponse.json({
     ok: true,
-    source: officialSource(),
+    source: r.source ?? officialSource(),
     total: r.products.length,
     products: await withTox(r.products.slice(0, 30)),
   });
