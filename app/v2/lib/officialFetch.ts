@@ -1,6 +1,6 @@
 // app/v2/lib/officialFetch.ts  (서버에서만 쓴다)
 // 농식품 빅데이터 클라우드의 "병해충별 자재 정보"를 상표명으로 찾는다.
-// 인증키는 Vercel 환경변수 MAFRA_API_KEY 에만 둔다.
+// 인증키는 Vercel 환경변수 MAFRA_API_KEY 에만 둔다. PSIS_API_KEY가 있으면 PSIS(농촌진흥청 전체 등록부)를 먼저 쓴다.
 import { findMakerForTarget, findMakerProducts } from "./makerProducts";
 import { matchUseIndex } from "./logic";
 import { OFFICIAL_SOURCE, rowsToProducts } from "./official";
