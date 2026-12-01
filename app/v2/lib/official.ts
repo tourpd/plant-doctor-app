@@ -24,6 +24,8 @@ export type OfficialRow = {
   C_USE_MTHD_REGVL?: string; // 사용 방법
   A_SAFE_USE_ERA_REGVL?: string; // 안전사용 시기
   A_SAFE_USE_NOFTM_REGVL?: string; // 안전사용 횟수
+  PSIS_PESTI_CODE?: string; // PSIS 상세 조회 열쇠
+  PSIS_USE_SEQ?: string;
 };
 
 export type OfficialUse = {
@@ -54,6 +56,7 @@ export type OfficialProduct = {
   summary: { where: string | null; how_much: string | null; when: string | null; caution: string | null };
   uses: OfficialUse[];
   my_use_index: number | null;
+  detail_key?: { code: string; seq: string }; // PSIS 상세(독성) 조회용
 };
 
 const s = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
@@ -229,6 +232,9 @@ export function rowsToProducts(rows: OfficialRow[], crop = ""): OfficialProduct[
       },
       uses,
       my_use_index: mine.length > 0 ? 0 : null,
+      ...(s(first.PSIS_PESTI_CODE) && s(first.PSIS_USE_SEQ)
+        ? { detail_key: { code: s(first.PSIS_PESTI_CODE), seq: s(first.PSIS_USE_SEQ) } }
+        : {}),
     });
   }
 

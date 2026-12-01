@@ -4,7 +4,7 @@
 import { findMakerForTarget, findMakerProducts } from "./makerProducts";
 import { matchUseIndex } from "./logic";
 import { OFFICIAL_SOURCE, rowsToProducts } from "./official";
-import { PSIS_SOURCE, fetchPsisRows, hasPsisKey } from "./psisFetch";
+import { PSIS_SOURCE, fetchPsisRows, fetchPsisTox, hasPsisKey } from "./psisFetch";
 
 /** 공식 등록 자료 열쇠가 하나라도 있는지. PSIS(전체 등록부)가 있으면 그것을 먼저 쓴다 */
 export const hasOfficialKey = (): boolean => hasPsisKey() || Boolean(process.env.MAFRA_API_KEY);
@@ -132,4 +132,18 @@ export async function findForTarget(crop: string, rawTarget: string): Promise<Ta
       products: maker,
     };
   }
+}
+
+/** 화면에 보일 몇 개 제품에만 인축독성·어독성을 채운다 (PSIS 목록에는 독성이 없어 상세를 따로 읽는다) */
+export async function withTox(products: OfficialProduct[]): Promise<OfficialProduct[]> {
+  if (!hasPsisKey()) return products;
+  return Promise.all(
+    products.map(async (p) => {
+      if (!p.detail_key || /독성/.test(p.summary.caution ?? "")) return p;
+      const t = await fetchPsisTox(p.detail_key.code, p.detail_key.seq);
+      const text = [t.tox && `인축독성 ${t.tox}`, t.fish && `어독성 ${t.fish}`].filter(Boolean).join(", ");
+      if (!text) return p;
+      return { ...p, summary: { ...p.summary, caution: [p.summary.caution, text].filter(Boolean).join(" · ") } };
+    })
+  );
 }

@@ -1,7 +1,8 @@
 // app/api/v2/product/route.ts
 // 제품 이름(상표명)으로 공식 등록 사용법을 찾는다. AI를 쓰지 않아 비용이 들지 않는다.
 import { NextResponse } from "next/server";
-import { fetchRows, findForTarget, findOfficial, hasOfficialKey, officialSource } from "../../../v2/lib/officialFetch";
+import { cleanTarget, fetchRows, findForTarget, findOfficial, hasOfficialKey, officialSource, withTox } from "../../../v2/lib/officialFetch";
+import { hasPsisKey, psisProbe } from "../../../v2/lib/psisFetch";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
@@ -23,6 +24,14 @@ export async function GET(req: Request) {
     });
   }
   const target = (sp.get("target") ?? "").slice(0, 30);
+  // 점검용: PSIS 첫 응답의 전체 건수와 태그 이름만 본다
+  if (sp.get("probe") && hasPsisKey()) {
+    const f: Record<string, string> = {};
+    if (crop) f.C_CROP_NM = crop.replace(/\s+/g, "");
+    if (target) f.C_APLCN_DSINST_NM = cleanTarget(target, crop);
+    if (q) f.C_BRAND_NM = q.replace(/\s+/g, "");
+    return NextResponse.json(await psisProbe(f).catch((e) => ({ error: String(e?.message ?? e).replace(/apiKey=[^&\s]+/gi, "apiKey=***").slice(0, 160) })));
+  }
   if (target) {
     const t = await findForTarget(crop, target);
     return NextResponse.json({
@@ -57,6 +66,6 @@ export async function GET(req: Request) {
     ok: true,
     source: officialSource(),
     total: r.products.length,
-    products: r.products.slice(0, 30),
+    products: await withTox(r.products.slice(0, 30)),
   });
 }

@@ -6,7 +6,7 @@ import OpenAI from "openai";
 import { normalizeImage } from "../../../../lib/serverImage";
 import { aiFailure, errCode, isSpendLimit, safeJsonParse } from "../../../v2/lib/aiUtil";
 import { diversifyByMoa } from "../../../v2/lib/official";
-import { findForTarget, officialSource } from "../../../v2/lib/officialFetch";
+import { findForTarget, officialSource, withTox } from "../../../v2/lib/officialFetch";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -164,7 +164,7 @@ export async function POST(req: Request) {
             target: r.ok ? r.target : null,
             total: r.products.length,
             moa_groups: new Set(r.products.map((p) => (p.moa_code ?? "").replace(/\s+/g, "") || "-")).size,
-            products: diversifyByMoa(r.products, 10),
+            products: await withTox(diversifyByMoa(r.products, 10)),
           },
         };
       })

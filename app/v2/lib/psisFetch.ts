@@ -69,6 +69,8 @@ export function psisToOfficial(r: Record<string, string>): OfficialRow {
     C_USE_MTHD_REGVL: r.pestiUse,
     A_SAFE_USE_ERA_REGVL: r.useSuittime,
     A_SAFE_USE_NOFTM_REGVL: r.useNum,
+    PSIS_PESTI_CODE: r.pestiCode,
+    PSIS_USE_SEQ: r.diseaseUseSeq,
   };
 }
 
@@ -127,10 +129,63 @@ export async function fetchPsisRows(filters: Record<string, string>): Promise<Of
   // 두 번째 요청: 쪽 번호로 보고 2를 넣어 본다. 1쪽과 거의 겹치면 "줄 번호" 방식이다
   const second = await get(2);
   const pageMode = add(second.rows) > PAGE / 2;
-  for (let i = pageMode ? 2 : 1; i < MAX_PAGES; i++) {
-    if (first.total !== null && out.length >= first.total) break;
-    const r = await get(pageMode ? i + 1 : i * PAGE + 1);
-    if (r.rows.length === 0 || add(r.rows) === 0) break;
+  const startOf = (i: number) => (pageMode ? i + 1 : i * PAGE + 1);
+  const from = pageMode ? 2 : 1;
+  if (first.total !== null) {
+    // 전체 건수를 알면 남은 쪽을 6개씩 한꺼번에 받는다 (하나씩 받으면 20초 제한에 걸린다)
+    const last = Math.min(MAX_PAGES, Math.ceil(first.total / PAGE));
+    const idx: number[] = [];
+    for (let i = from; i < last; i++) idx.push(i);
+    for (let k = 0; k < idx.length; k += 6) {
+      const got = await Promise.all(idx.slice(k, k + 6).map((i) => get(startOf(i))));
+      for (const r of got) add(r.rows);
+    }
+  } else {
+    for (let i = from; i < MAX_PAGES; i++) {
+      const r = await get(startOf(i));
+      if (r.rows.length === 0 || add(r.rows) === 0) break;
+    }
   }
   return out;
+}
+
+/** 점검용: 첫 응답의 태그 이름·전체 건수만 본다 (값·열쇠는 내보내지 않는다) */
+export async function psisProbe(filters: Record<string, string>): Promise<{ total: number | null; rows: number; tags: string[] }> {
+  const qs = new URLSearchParams({ apiKey: process.env.PSIS_API_KEY as string, serviceCode: "SVC01", serviceType: "AA001", displayCount: String(PAGE), startPoint: "1" });
+  for (const [k, v] of Object.entries(filters)) if (PARAM[k] && v) qs.set(PARAM[k], v);
+  const res = await fetch(`${ENDPOINT}?${qs.toString()}`, { cache: "no-store" });
+  const xml = await res.text();
+  const r = parsePsisXml(xml);
+  const tags = Array.from(new Set(Array.from(xml.matchAll(/<([A-Za-z][\w]*)[\s>]/g)).map((m) => m[1]))).slice(0, 60);
+  return { total: r.total, rows: r.rows.length, tags };
+}
+
+const toxCache = new Map<string, { tox: string | null; fish: string | null }>();
+
+/** 상세(SVC02)에서 인축독성·어독성을 읽는다. 실패하면 빈 값 (처방을 막지 않는다) */
+export async function fetchPsisTox(pestiCode: string, useSeq: string): Promise<{ tox: string | null; fish: string | null }> {
+  const hit = toxCache.get(pestiCode);
+  if (hit) return hit;
+  const qs = new URLSearchParams({ apiKey: process.env.PSIS_API_KEY as string, serviceCode: "SVC02", serviceType: "AA001", pestiCode, diseaseUseSeq: useSeq });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const res = await fetch(`${ENDPOINT}?${qs.toString()}`, { signal: ctrl.signal, cache: "no-store" });
+    const xml = await res.text();
+    const pick = (tag: string) => {
+      const m = xml.match(new RegExp(`<${tag}>((?:<!\\[CDATA\\[[\\s\\S]*?\\]\\]>)|[^<]*)</${tag}>`));
+      const v = m ? decode(m[1]) : "";
+      return v && v !== "-" ? v : null;
+    };
+    const out = { tox: pick("toxicName"), fish: pick("fishToxicGubun") };
+    if (out.tox || out.fish) {
+      if (toxCache.size > 2000) toxCache.clear();
+      toxCache.set(pestiCode, out);
+    }
+    return out;
+  } catch {
+    return { tox: null, fish: null };
+  } finally {
+    clearTimeout(timer);
+  }
 }
