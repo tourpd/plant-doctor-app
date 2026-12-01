@@ -2,6 +2,7 @@
 // 농식품 빅데이터 클라우드의 "병해충별 자재 정보"를 상표명으로 찾는다.
 // 인증키는 Vercel 환경변수 MAFRA_API_KEY 에만 둔다. PSIS_API_KEY가 있으면 PSIS(농촌진흥청 전체 등록부)를 먼저 쓴다.
 import { findMakerForTarget, findMakerProducts } from "./makerProducts";
+import { findLearned, logMiss } from "./learned";
 import { matchUseIndex } from "./logic";
 import { OFFICIAL_SOURCE, rowsToProducts } from "./official";
 import { PSIS_SOURCE, fetchPsisRows, fetchPsisTox, hasPsisKey } from "./psisFetch";
@@ -92,6 +93,13 @@ export async function findOfficial(rawName: string, crop = ""): Promise<Official
     const spaced = cleanName(rawName).replace(/\s+/g, " ");
     if (rows.length === 0 && spaced !== name) rows = await fetchRows(spaced);
     const products = rowsToProducts(rows, crop);
+    if (products.length === 0) {
+      // 나라 자료에 없는 비료·영양제·농자재: 누가 뒷면을 한 번 찍어 둔 제품이면 그 내용을 쓴다. 없으면 '못 찾은 이름' 장부에 적는다
+      const learned = await findLearned(rawName, crop);
+      if (learned.length > 0) return { ok: true, products: learned, source: "라벨에서 읽은 내용" };
+      await logMiss(cleanName(rawName), crop);
+      return { ok: true, products: [] };
+    }
     // 이름이 똑같은 제품을 먼저
     const same = (p: OfficialProduct) => p.product_name.replace(/\s+/g, "") === name;
     products.sort((a, b) => Number(same(b)) - Number(same(a)));

@@ -554,7 +554,23 @@ export default function PhotoDoctorV2() {
       setOfficialSource(typeof data.source === "string" ? data.source : "");
       setThumb("");
       if (list.length === 0) {
-        throw new Error(`'${q}'은(는) 공식 등록 자료에서 찾지 못했습니다. 이름을 다시 확인하거나, 라벨 뒷면의 사용법 표를 찍어 주세요.`);
+        // 자료에 없어도 일지 기록은 막지 않는다. 뒷면을 찍으면 사용법을 읽어 주고, 다음부터는 이름만으로 나온다
+        showProduct(
+          {
+            readable: true,
+            need_more: `'${q}'은(는) 아직 자료에 없습니다. 뒷면 사용법 표를 한 장 찍으면 읽어 드리고, 다음부터는 이름만 넣어도 나옵니다. 지금 바로 기록만 하셔도 됩니다.`,
+            product_name: q,
+            maker: null,
+            category: "기타",
+            ingredient: null,
+            moa_code: null,
+            summary: null,
+            uses: [],
+            my_use_index: null,
+          },
+          []
+        );
+        return;
       }
       if (list.length === 1) {
         showProduct(list[0], []);
@@ -1683,7 +1699,7 @@ export default function PhotoDoctorV2() {
           {label.uses.length > 0 && (
             <details style={S.card}>
               <summary style={{ fontWeight: 900, minHeight: 32 }}>
-                {label.source_label ? "제조사 사용법 (전체)" : official ? "공식 등록 사용 표 (전체)" : "라벨의 사용 표 (전체)"} · {label.uses.length}줄
+                {label.source_label?.startsWith("라벨") ? "라벨에서 읽은 사용 표 (전체)" : label.source_label ? "제조사 사용법 (전체)" : official ? "공식 등록 사용 표 (전체)" : "라벨의 사용 표 (전체)"} · {label.uses.length}줄
               </summary>
               {label.uses.map((u, i) => (
                 <div key={i} style={{ borderTop: i ? "1px solid #e5e7eb" : "none", padding: "8px 0", fontSize: 17 }}>

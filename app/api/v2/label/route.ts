@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { normalizeImage } from "../../../../lib/serverImage";
 import { pickVariant } from "../../../v2/lib/official";
+import { findLearned, saveLearned } from "../../../v2/lib/learned";
 import { findOfficial, officialSource, withTox } from "../../../v2/lib/officialFetch";
 import { errCode, errDetail, isSpendLimit, safeJsonParse } from "../../../v2/lib/aiUtil";
 
@@ -174,9 +175,13 @@ export async function POST(req: Request) {
     }
 
     const parsed = safeJsonParse(completion.choices[0].message.content ?? "") as {
+      readable?: boolean;
       product_name?: string | null;
       maker?: string | null;
+      category?: string | null;
       ingredient?: string | null;
+      summary?: { where?: string | null; how_much?: string | null; when?: string | null; caution?: string | null } | null;
+      uses?: Record<string, unknown>[] | null;
     };
 
     // 상표 이름을 읽었으면 공식 등록 자료에서 사용법을 찾아 붙인다 (앞면 한 장으로 끝내기 위해)
@@ -195,6 +200,22 @@ export async function POST(req: Request) {
             official: { source: found.source ?? officialSource(), products: await withTox(exact.slice(0, 12)), picked: pickVariant(exact, hint) },
           });
         }
+      }
+      // 나라 자료에 없는 제품(비료·영양제·농자재)
+      const hasTable = Array.isArray(parsed.uses) && parsed.uses.length > 0;
+      if (hasTable) {
+        // 사용법 표까지 찍혔으면 기억해 둔다 — 다음 농민은 앞면·이름만으로 된다 (농약은 기억하지 않는다)
+        const saved = await saveLearned(parsed);
+        return NextResponse.json({ ok: true, label: parsed, learned: saved });
+      }
+      // 앞면만 찍혔으면, 누가 뒷면을 찍어 둔 적이 있는지 본다
+      const learned = await findLearned(name, crop);
+      if (learned.length > 0) {
+        return NextResponse.json({
+          ok: true,
+          label: parsed,
+          official: { source: "라벨에서 읽은 내용", products: learned, picked: 0 },
+        });
       }
     }
     return NextResponse.json({ ok: true, label: parsed });
