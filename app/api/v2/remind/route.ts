@@ -26,8 +26,10 @@ export async function DELETE(req: Request) {
 
 /** 점검용: 알림에 필요한 열쇠가 다 있는지 (값은 보이지 않는다) */
 export async function GET() {
+  // 공개 열쇠는 원래 공개용이라 휴대폰에 내려 준다 (비밀 열쇠는 절대 내려 주지 않는다)
   return NextResponse.json({
-    vapidPublic: !!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+    publicKey: process.env.VAPID_PUBLIC_KEY ?? null,
+    vapidPublic: !!process.env.VAPID_PUBLIC_KEY,
     vapidPrivate: !!process.env.VAPID_PRIVATE_KEY,
     firebase: !!(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_PRIVATE_KEY),
   });

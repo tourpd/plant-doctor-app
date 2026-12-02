@@ -14,7 +14,7 @@ export type Reminder = {
 };
 
 export const pushReady = (): boolean =>
-  !!(process.env.VAPID_PRIVATE_KEY && process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_PRIVATE_KEY);
+  !!(process.env.VAPID_PRIVATE_KEY && process.env.VAPID_PUBLIC_KEY && process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_PRIVATE_KEY);
 
 async function db() {
   const admin = (await import("firebase-admin")).default;
@@ -46,7 +46,7 @@ const todayKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 
 
 /** 오늘(또는 지난) 예약을 보낸다. 받을 수 없는 휴대폰(앱 지움 등)은 지운다 */
 export async function sendDue(): Promise<{ sent: number; failed: number }> {
-  webpush.setVapidDetails("mailto:tourpd@naver.com", process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
+  webpush.setVapidDetails("mailto:tourpd@naver.com", process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
   const d = await db();
   const snap = await d.collection(COL).where("date", "<=", todayKst()).limit(1000).get();
   let sent = 0;

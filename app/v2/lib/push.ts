@@ -19,7 +19,8 @@ async function subscribe(): Promise<PushSubscription | PushState> {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     return isIphone() && !isStandalone() ? "iphone-home" : "unsupported";
   }
-  const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const info = await fetch("/api/v2/remind").then((r) => r.json()).catch(() => null);
+  const key: string | null = info?.publicKey ?? null;
   if (!key) return "server";
   const perm = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
   if (perm !== "granted") return "denied";
