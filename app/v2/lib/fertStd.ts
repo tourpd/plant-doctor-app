@@ -7,7 +7,6 @@ import type { FertStd, NPK } from "./fert";
 const URL_BASE = "https://apis.data.go.kr/1390802/SoilEnviron/FrtlzrStdUse/getSoilFrtlzrQyList";
 export const FERT_STD_SOURCE = "농촌진흥청 국립농업과학원 작물별 비료 표준사용량";
 const MAX_CODE = 300;
-const BATCH = 30;
 
 export const hasFertKey = (): boolean => !!process.env.DATA_GO_KR_KEY;
 
@@ -42,33 +41,34 @@ async function fetchCode(code: string): Promise<FertStd | null> {
   }
 }
 
-// 서버가 살아 있는 동안 기억한다 (다시 켜지면 한 번 더 만든다)
-let table: Map<string, string> | null = null;
-let building: Promise<Map<string, string>> | null = null;
+// 작물명 → 코드 표는 한 번 만들어 파일로 둔다 (하루 호출 한도 1,000회를 아끼려고, 찾을 때마다 훑지 않는다)
+import CROPS from "../data/fertCrops.json";
 const byCode = new Map<string, FertStd>();
-
 const norm = (v: string) => v.replace(/\s+|\(.*?\)/g, "");
+function codeTable(): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const [code, name] of Object.entries(CROPS as Record<string, string>)) if (!m.has(norm(name))) m.set(norm(name), code);
+  return m;
+}
 
-async function codeTable(): Promise<Map<string, string>> {
-  if (table) return table;
-  if (!building) {
-    building = (async () => {
-      const m = new Map<string, string>();
-      for (let s = 1; s <= MAX_CODE; s += BATCH) {
-        const codes = Array.from({ length: BATCH }, (_, i) => String(s + i).padStart(5, "0"));
-        const got = await Promise.all(codes.map(fetchCode));
-        got.forEach((g, i) => {
-          if (!g) return;
-          byCode.set(codes[i], g);
-          if (!m.has(norm(g.crop))) m.set(norm(g.crop), codes[i]);
-        });
-      }
-      if (m.size > 0) table = m;
-      building = null;
-      return m;
-    })();
+/** 관리용: 코드를 천천히 훑어 작물표를 만든다 (빈 코드가 연달아 40개면 멈춤). 결과를 fertCrops.json에 넣는다 */
+export async function buildCropList(from = 1, to = MAX_CODE): Promise<{ list: Record<string, string>; last: string; stopped: string }> {
+  const list: Record<string, string> = {};
+  let miss = 0;
+  let last = "";
+  for (let s = from; s <= to; s += 5) {
+    const codes = Array.from({ length: 5 }, (_, i) => String(s + i).padStart(5, "0"));
+    const got = await Promise.all(codes.map(fetchCode));
+    for (let i = 0; i < codes.length; i++) {
+      last = codes[i];
+      if (got[i]) {
+        list[codes[i]] = got[i]!.crop;
+        miss = 0;
+      } else miss++;
+    }
+    if (miss >= 40) return { list, last, stopped: "empty-run" };
   }
-  return building;
+  return { list, last, stopped: "end" };
 }
 
 export type FertStdResult =
@@ -80,7 +80,7 @@ export async function findFertStd(cropRaw: string): Promise<FertStdResult> {
   if (!hasFertKey()) return { ok: false, code: "no-key" };
   const crop = norm(cropRaw);
   if (crop.length < 1) return { ok: false, code: "no-crop" };
-  const t = await codeTable();
+  const t = codeTable();
   let code = t.get(crop);
   if (!code) {
     for (const [name, c] of t) {
