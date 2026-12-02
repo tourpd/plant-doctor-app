@@ -360,7 +360,9 @@ export default function PhotoDoctorV2() {
     set('link[rel="icon"]', link("icon"), "href", "/farm-diary/farm-diary-192.png");
     set('meta[name="apple-mobile-web-app-title"]', meta("apple-mobile-web-app-title"), "content", "농사일지");
     set('meta[name="theme-color"]', meta("theme-color"), "content", "#1f6b3a");
-    document.title = "포토닥터 농사일지";
+    // Next가 제목을 다시 쓰므로 한 박자 뒤에 맞춘다
+    const t = setTimeout(() => (document.title = "포토닥터 농사일지"), 300);
+    return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
