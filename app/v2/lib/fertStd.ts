@@ -4,7 +4,7 @@
 // 작물코드표가 따로 없어서, 처음 한 번 코드를 차례로 물어 "작물명 → 코드" 표를 만들어 둔다.
 import type { FertStd, NPK } from "./fert";
 
-const URL_BASE = "https://apis.data.go.kr/1390802/SoilEnviron/FrtlzrStdUse";
+const URL_BASE = "https://apis.data.go.kr/1390802/SoilEnviron/FrtlzrStdUse/getSoilFrtlzrQyList";
 export const FERT_STD_SOURCE = "농촌진흥청 국립농업과학원 작물별 비료 표준사용량";
 const MAX_CODE = 300;
 const BATCH = 30;
