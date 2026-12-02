@@ -17,6 +17,7 @@ import {
   setCurrentField,
 } from "./lib/store";
 import { FertPanel } from "./ui/FertPanel";
+import { InstallButton } from "./ui/InstallButton";
 import { scheduleReminder } from "./lib/push";
 import type { PushState } from "./lib/push";
 import { prepareImageForUpload, SERVER_LIMIT } from "../../lib/clientImage";
@@ -1354,6 +1355,7 @@ export default function PhotoDoctorV2() {
               </button>
             ))}
           </div>
+          <InstallButton />
           <p style={{ fontSize: 13, color: C.sub, marginTop: 16, textAlign: "center" }}>
             일지는 이 휴대폰에만 저장됩니다. 치기 전에 라벨을 한 번 더 확인하세요.
           </p>
