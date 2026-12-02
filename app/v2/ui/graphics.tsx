@@ -186,7 +186,7 @@ function TankShape(props: { w: number; h: number; fill: number; drone?: boolean 
 }
 
 /** 결과 화면의 주인공: "이 통 한 통에 약 이만큼" */
-export function TankDose(props: { viz: PlanViz; sprayer?: Sprayer }) {
+export function TankDose(props: { viz: PlanViz; sprayer?: Sprayer; noun?: string }) {
   const v = props.viz;
   const drone = v.kind === "drone";
   return (
@@ -207,14 +207,14 @@ export function TankDose(props: { viz: PlanViz; sprayer?: Sprayer }) {
           </svg>
           <div style={{ fontSize: 40, fontWeight: 900, lineHeight: 1, color: C.ink, letterSpacing: -1 }}>{v.perTank}</div>
         </div>
-        <div style={{ fontSize: 16, fontWeight: 800, color: C.dose, marginTop: 4 }}>약 · {v.dilution.toLocaleString("ko-KR")}배</div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: C.dose, marginTop: 4 }}>{props.noun ?? "약"} · {v.dilution.toLocaleString("ko-KR")}배</div>
       </div>
     </div>
   );
 }
 
 /** 밭 전체: 통이 몇 개 필요한지 통 그림을 늘어놓는다 */
-export function TankRow(props: { viz: PlanViz }) {
+export function TankRow(props: { viz: PlanViz; noun?: string }) {
   const v = props.viz;
   if (!v.area || v.tanks <= 0) return null;
   const drone = v.kind === "drone";
@@ -247,7 +247,7 @@ export function TankRow(props: { viz: PlanViz }) {
           <div style={{ fontSize: 24, fontWeight: 900 }}>{fmt(v.waterL)}L</div>
         </div>
         <div style={{ flex: 1, background: C.doseSoft, borderRadius: 12, padding: "8px 10px" }}>
-          <div style={{ fontSize: 14, fontWeight: 800, color: C.dose }}>약</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: C.dose }}>{props.noun ?? "약"}</div>
           <div style={{ fontSize: 24, fontWeight: 900 }}>{v.total}</div>
         </div>
       </div>

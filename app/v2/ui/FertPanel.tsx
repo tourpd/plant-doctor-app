@@ -7,7 +7,7 @@ import type { CSSProperties } from "react";
 import { NPK_NAME, parseNpk, productForStd, scaleToField } from "../lib/fert";
 import type { FertStd, NPK } from "../lib/fert";
 
-type Use = { per_10a_amount: number | null; per_10a_unit: string | null };
+type Use = { per_10a_amount: number | null; per_10a_unit: string | null; dilution_x?: number | null; dilution?: string | null };
 
 const box: CSSProperties = { background: "#f4f9f0", border: "1px solid #cfe3c2", borderRadius: 12, padding: 14, margin: "10px 0", fontSize: 17, lineHeight: 1.6 };
 const small: CSSProperties = { fontSize: 13, color: "#666", marginTop: 6 };
@@ -64,6 +64,8 @@ export function FertPanel(props: {
 
   return (
     <div data-testid="fert-panel">
+      {/* 물에 타서 주는 제품은 위 약통 그림이 이미 계산한다. 흙에 넣는 비료만 이 칸을 보인다 */}
+      {!(use?.dilution_x || use?.dilution) && (
       <div style={box}>
         <b>🌱 내 밭에 얼마나</b>
         {!area && <div>밭 크기(평)를 넣으면 내 밭에 줄 양을 계산해 드려요.</div>}
@@ -77,6 +79,7 @@ export function FertPanel(props: {
         {area && !mine && <div>라벨에 10a당 주는 양이 안 보여요. 뒷면 사용법을 찍으면 계산해 드려요.</div>}
         {npk && <div style={small}>이 제품 성분: {npkText(npk)} (%)</div>}
       </div>
+      )}
 
       {stdState === "ok" && std && (
         <div style={box} data-testid="fert-std">

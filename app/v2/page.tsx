@@ -786,6 +786,7 @@ export default function PhotoDoctorV2() {
 
   // ───── 내 밭 기준 계산 ─────
   const chosenUse = label && useIdx >= 0 ? label.uses[useIdx] : null;
+  const fertNoun = label?.category === "비료" || label?.category === "영양제" ? label.category : "약";
   const offLabel = !!label && label.uses.length > 0 && useIdx === -2;
   const official = label?.source === "official";
   const missing = official ? NOT_IN_DATA : NOT_ON_LABEL;
@@ -1630,8 +1631,8 @@ export default function PhotoDoctorV2() {
                   </div>
                 ))}
               </div>
-              {plan?.viz && plan.viz.kind !== "granule" && <TankDose viz={plan.viz} sprayer={rig?.sprayer} />}
-              {plan?.viz && plan.viz.kind !== "granule" && <TankRow viz={plan.viz} />}
+              {plan?.viz && plan.viz.kind !== "granule" && <TankDose noun={fertNoun} viz={plan.viz} sprayer={rig?.sprayer} />}
+              {plan?.viz && plan.viz.kind !== "granule" && <TankRow noun={fertNoun} viz={plan.viz} />}
               {plan?.viz?.kind === "granule" && (
                 <div style={{ background: C.doseSoft, borderRadius: 14, padding: 12, marginTop: 10, display: "flex", alignItems: "center", gap: 10 }}>
                   <Icon name="field" size={30} color={C.dose} />
