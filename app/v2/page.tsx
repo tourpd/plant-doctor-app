@@ -346,6 +346,22 @@ export default function PhotoDoctorV2() {
   const [diaryField, setDiaryField] = useState("");
 
 
+  // 홈 화면에 깔 때 포토닥터가 아니라 "농사일지" 이름·그림으로 깔리게 한다 (이 화면에서만 바꾼다)
+  useEffect(() => {
+    const set = (sel: string, make: () => HTMLElement, attr: string, val: string) => {
+      const el = (document.head.querySelector(sel) as HTMLElement | null) ?? document.head.appendChild(make());
+      el.setAttribute(attr, val);
+    };
+    const link = (rel: string) => () => Object.assign(document.createElement("link"), { rel });
+    const meta = (name: string) => () => Object.assign(document.createElement("meta"), { name });
+    set('link[rel="manifest"]', link("manifest"), "href", "/farm-diary/manifest.json");
+    set('link[rel="apple-touch-icon"]', link("apple-touch-icon"), "href", "/farm-diary/farm-diary-apple-180.png");
+    set('link[rel="icon"]', link("icon"), "href", "/farm-diary/farm-diary-192.png");
+    set('meta[name="apple-mobile-web-app-title"]', meta("apple-mobile-web-app-title"), "content", "농사일지");
+    set('meta[name="theme-color"]', meta("theme-color"), "content", "#1f6b3a");
+    document.title = "포토닥터 농사일지";
+  }, []);
+
   useEffect(() => {
     const fs = getFields();
     setFields(fs);

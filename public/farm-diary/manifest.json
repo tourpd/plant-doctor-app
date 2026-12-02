@@ -1,0 +1,16 @@
+{
+  "name": "포토닥터 농사일지",
+  "short_name": "농사일지",
+  "description": "약·비료 얼마나 타나, 언제 또 주나 — 내 밭 농사일지",
+  "id": "/v2",
+  "start_url": "/v2",
+  "scope": "/v2",
+  "display": "standalone",
+  "background_color": "#f3f6f0",
+  "theme_color": "#1f6b3a",
+  "icons": [
+    { "src": "/farm-diary/farm-diary-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/farm-diary/farm-diary-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/farm-diary/farm-diary-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
