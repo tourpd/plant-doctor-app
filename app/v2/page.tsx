@@ -18,7 +18,7 @@ import {
 } from "./lib/store";
 import { FertPanel } from "./ui/FertPanel";
 import { InstallButton } from "./ui/InstallButton";
-import { scheduleReminder } from "./lib/push";
+import { scheduleReminder, testPush } from "./lib/push";
 import type { PushState } from "./lib/push";
 import { prepareImageForUpload, SERVER_LIMIT } from "../../lib/clientImage";
 import { C, Icon, Meter, SafetyTiles, TankDose, TankRow, WeatherStrip, rigIcon, srOnly } from "./ui/graphics";
@@ -1979,6 +1979,11 @@ export default function PhotoDoctorV2() {
                 {pushState === "iphone-home" && "아이폰은 아래 공유 단추 → '홈 화면에 추가'로 앱을 깔면 알림이 옵니다. 지금은 앱 첫 화면에 표시해 드려요."}
                 {(pushState === "unsupported" || pushState === "server") && "이 휴대폰에서는 알림을 보낼 수 없어 앱 첫 화면에 표시해 드려요."}
               </div>
+              {pushState === "ok" && (
+                <button style={{ ...S.subBtn, marginTop: 8 }} onClick={() => void testPush().then(setPushState)}>
+                  📳 지금 시험 알림 받아 보기
+                </button>
+              )}
               {saved.moa && (saved.category === "살충제" || saved.category === "살균제") && (
                 <div style={{ marginTop: 4 }}>오늘은 {saved.moa} 계통을 쳤으니, 다음에는 표시기호가 다른 약을 고르세요.</div>
               )}

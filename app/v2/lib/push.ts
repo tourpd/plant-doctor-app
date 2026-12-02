@@ -51,3 +51,19 @@ export async function scheduleReminder(r: { id: string; date: string; title: str
 export async function cancelReminder(id: string): Promise<void> {
   await fetch(`/api/v2/remind?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
 }
+
+/** 지금 바로 시험 알림 한 번 */
+export async function testPush(): Promise<PushState> {
+  try {
+    const sub = await subscribe();
+    if (typeof sub === "string") return sub;
+    const res = await fetch("/api/v2/remind/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subscription: sub.toJSON() }),
+    });
+    return res.ok ? "ok" : "server";
+  } catch {
+    return "server";
+  }
+}
