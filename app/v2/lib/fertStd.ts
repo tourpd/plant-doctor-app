@@ -93,3 +93,14 @@ export async function findFertStd(cropRaw: string): Promise<FertStdResult> {
   const std = code ? byCode.get(code) ?? (await fetchCode(code)) : null;
   return std ? { ok: true, std, source: FERT_STD_SOURCE } : { ok: false, code: "not-found" };
 }
+
+/** 점검용: 코드 하나의 원문 앞부분 (열쇠는 가린다) */
+export async function fertProbe(code = "00001"): Promise<string> {
+  const key = process.env.DATA_GO_KR_KEY ?? "";
+  try {
+    const r = await fetch(`${URL_BASE}?serviceKey=${encodeURIComponent(key)}&fstd_Crop_Code=${code}`, { cache: "no-store" });
+    return `${r.status} ${(await r.text()).slice(0, 400)}`.replace(key, "***");
+  } catch (e) {
+    return `error ${String((e as Error)?.message ?? e).slice(0, 160)}`;
+  }
+}
