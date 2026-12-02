@@ -16,6 +16,7 @@ import {
   saveFields,
   setCurrentField,
 } from "./lib/store";
+import { FertPanel } from "./ui/FertPanel";
 import { prepareImageForUpload, SERVER_LIMIT } from "../../lib/clientImage";
 import { C, Icon, Meter, SafetyTiles, TankDose, TankRow, WeatherStrip, rigIcon, srOnly } from "./ui/graphics";
 import type { Entry, FarmMode, FarmType, Field, Rig } from "./lib/store";
@@ -74,6 +75,8 @@ type Label = {
   source?: "official"; // 공식 등록 자료에서 찾은 제품
   source_label?: string; // 제조사 자료일 때 보일 출처
   variant?: string; // 같은 상표의 여러 제형을 구분하는 말
+  npk?: { n: number; p: number; k: number } | null; // 비료 성분 %
+  net_kg?: number | null; // 한 포대·병 kg
 };
 
 /** 브라우저 음성 인식 (크롬·삼성 인터넷). 없는 브라우저도 있다 */
@@ -1737,6 +1740,16 @@ export default function PhotoDoctorV2() {
             </div>
           )}
 
+          {label.readable && (label.category === "비료" || label.category === "영양제") && curMode !== "베란다" && (
+            <FertPanel
+              crop={cur?.crop ?? ""}
+              pyeong={cur?.area}
+              use={chosenUse ?? null}
+              npk={label.npk}
+              ingredient={label.ingredient}
+              netKg={label.net_kg}
+            />
+          )}
           {label.readable && (
             <button style={S.bigBtn} onClick={() => setMode("record")}>
               ✅ {label.category === "비료" || label.category === "영양제" ? "오늘 이것 줬어요" : "오늘 이 약 쳤어요"} (기록하기)

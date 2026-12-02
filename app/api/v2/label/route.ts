@@ -38,6 +38,8 @@ const SYSTEM_PROMPT = `
   "category": "살충제" | "살균제" | "제초제" | "영양제" | "비료" | "기타",
   "ingredient": string | null,    // 주성분과 함량. 제형(수화제, 액상수화제, 유제, 입제 등)이 보이면 함께 적는다
   "moa_code": string | null,      // 작용기작 표시기호. 라벨에 적힌 그대로 (예: "1a", "다3"). 없으면 null
+  "npk": { "n": number, "p": number, "k": number } | null, // 비료·영양제의 질소·인산·칼리 보증성분 %(라벨 그대로, 예: 21-17-17). 안 보이면 null
+  "net_kg": number | null,        // 한 포대·한 병의 정량을 kg으로 (20kg이면 20, 500ml·500g이면 0.5). 안 보이면 null
   "summary": {
     "where": string | null,       // 어디에 쓰나 (작물·병해충)
     "how_much": string | null,    // 물에 얼마나 타나 / 얼마나 주나
