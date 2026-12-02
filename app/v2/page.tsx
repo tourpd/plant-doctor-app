@@ -17,6 +17,8 @@ import {
   setCurrentField,
 } from "./lib/store";
 import { FertPanel } from "./ui/FertPanel";
+import { scheduleReminder } from "./lib/push";
+import type { PushState } from "./lib/push";
 import { prepareImageForUpload, SERVER_LIMIT } from "../../lib/clientImage";
 import { C, Icon, Meter, SafetyTiles, TankDose, TankRow, WeatherStrip, rigIcon, srOnly } from "./ui/graphics";
 import type { Entry, FarmMode, FarmType, Field, Rig } from "./lib/store";
@@ -25,7 +27,6 @@ import type { Region } from "./lib/regions";
 import {
   addDays,
   buildAlerts,
-  calendarUrl,
   matchUseIndex,
   niceDate,
   recommendFor,
@@ -341,6 +342,7 @@ export default function PhotoDoctorV2() {
   const [memo, setMemo] = useState("");
   const [work, setWork] = useState("");
   const [saved, setSaved] = useState<Entry | null>(null);
+  const [pushState, setPushState] = useState<PushState | "pending">("pending");
   const [diaryField, setDiaryField] = useState("");
 
 
@@ -881,6 +883,17 @@ export default function PhotoDoctorV2() {
     setEntries(await getEntries());
     setSaved(entry);
     setMode("saved");
+    if (entry.nextDate) {
+      setPushState("pending");
+      const rot = entry.moa && (entry.category === "살충제" || entry.category === "살균제") ? ` 지난번 ${entry.moa} 계통이니 다른 계통으로.` : "";
+      const verb = entry.category === "비료" || entry.category === "영양제" ? "줄" : "칠";
+      void scheduleReminder({
+        id: entry.id,
+        date: entry.nextDate,
+        title: `${entry.field} — 오늘 ${verb} 날이에요`,
+        body: `지난번 ${niceDate(entry.date)} ${entry.product ?? ""}.${rot}`,
+      }).then(setPushState);
+    }
   }
 
   async function savePhoto(kind: "growth" | "work", file: File | null) {
@@ -1230,11 +1243,6 @@ export default function PhotoDoctorV2() {
               <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 900 }}>{a.title}</div>
               <div style={{ fontWeight: 500, fontSize: 16, color: C.sub }}>{a.body}</div>
-              {a.calendarUrl && (
-                <a href={a.calendarUrl} target="_blank" rel="noreferrer" style={{ color: GREEN, fontWeight: 800 }}>
-                  휴대폰 달력에 알람 넣기
-                </a>
-              )}
               </div>
             </div>
           ))}
@@ -1752,7 +1760,13 @@ export default function PhotoDoctorV2() {
             />
           )}
           {label.readable && (
-            <button style={S.bigBtn} onClick={() => setMode("record")}>
+            <button
+              style={S.bigBtn}
+              onClick={() => {
+                setNextDays(fertNoun === "약" ? 10 : 7);
+                setMode("record");
+              }}
+            >
               ✅ {label.category === "비료" || label.category === "영양제" ? "오늘 이것 줬어요" : "오늘 이 약 쳤어요"} (기록하기)
             </button>
           )}
@@ -1766,20 +1780,13 @@ export default function PhotoDoctorV2() {
             <b>{label.product_name}</b> · 오늘({niceDate(today())}) · {cur.name}
           </div>
 
-          {label.uses.length > 0 && (
-            <>
-              <label style={S.label}>어디에 쳤나요?</label>
-              <select style={S.input} value={useIdx} onChange={(e) => setUseIdx(Number(e.target.value))}>
-                <option value={-1}>고르기</option>
-                {label.uses.map((u, i) => (
-                  <option key={i} value={i}>
-                    {u.crop}
-                    {u.target ? ` · ${u.target}` : ""}
-                  </option>
-                ))}
-                <option value={-2}>이 목록에 없음</option>
-              </select>
-            </>
+          {/* 한눈에: 오늘 준 양 (위 화면에서 계산한 그대로) */}
+          {dose.length > 0 && (
+            <div style={{ ...S.card, fontSize: 19, fontWeight: 900, lineHeight: 1.5 }}>
+              {dose.slice(0, 2).map((d) => (
+                <div key={d}>{d}</div>
+              ))}
+            </div>
           )}
           {offLabel && (
             <div style={S.warn}>
@@ -1793,69 +1800,61 @@ export default function PhotoDoctorV2() {
             </div>
           )}
 
-          {chosenUse?.dilution_x ? (
-            <>
-              <label style={S.label}>물 몇 리터에 타나요?</label>
-              <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                {Array.from(new Set([String(rig?.tankL ?? ""), ...tankOptions(curMode).filter((o) => (o.sprayer === "드론") === onDrone).map((o) => String(o.liters))].filter(Boolean)))
-                  .slice(0, 4)
-                  .map((v) => (
-                    <button key={v} onClick={() => setTankL(v)} style={{ ...chip(tankL === v), flex: 1 }}>
-                      {v}L
-                    </button>
-                  ))}
-              </div>
-              <input
-                style={S.input}
-                inputMode="numeric"
-                value={tankL}
-                onChange={(e) => setTankL(e.target.value.replace(/[^0-9.]/g, ""))}
-              />
-              {dose.map((d) => (
-                <div key={d} style={{ fontSize: 20, fontWeight: 900, marginTop: 6 }}>
-                  🧮 {d}
-                </div>
-              ))}
-            </>
-          ) : null}
-
-          {plan?.waterL != null && cur.area && !onDrone ? (
-            <>
-              <label style={S.label}>실제로 물을 몇 리터 썼나요? (적어 두면 다음부터 내 밭에 맞춰 계산해요)</label>
-              <input
-                style={S.input}
-                data-testid="used-water"
-                inputMode="decimal"
-                placeholder={`예: ${Math.round(plan.waterL)}`}
-                value={usedWater}
-                onChange={(e) => setUsedWater(e.target.value.replace(/[^0-9.]/g, ""))}
-              />
-            </>
-          ) : null}
-
-          <label style={S.label}>실제로 얼마나 쳤나요?</label>
-          <input
-            style={S.input}
-            placeholder={curMode === "농사" ? "예: 20리터 3통" : "예: 분무기 1통"}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-
-          <label style={S.label}>다음 방제 알림</label>
+          <label style={S.label}>🔔 다음에 또 {fertNoun === "약" ? "칠" : "줄"} 날, 휴대폰으로 알려 드릴까요?</label>
           <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
             {[0, 7, 10, 14].map((d) => (
-              <button key={d} onClick={() => setNextDays(d)} style={{ ...chip(nextDays === d), flex: 1 }}>
+              <button key={d} data-testid={`next-${d}`} onClick={() => setNextDays(d)} style={{ ...chip(nextDays === d), flex: 1, fontSize: 18 }}>
                 {d === 0 ? "안 함" : `${d}일 뒤`}
               </button>
             ))}
           </div>
 
-          <label style={S.label}>메모 (자판의 마이크로 말해도 됩니다)</label>
-          <input style={S.input} value={memo} onChange={(e) => setMemo(e.target.value)} />
-
-          <button style={S.bigBtn} onClick={() => void saveSpray()}>
-            💾 일지에 저장
+          <button style={{ ...S.bigBtn, marginTop: 16 }} data-testid="save-spray" onClick={() => void saveSpray()}>
+            💾 저장
           </button>
+
+          {/* 다르게 했을 때만 여는 칸 */}
+          <details style={{ ...S.card, marginTop: 12 }}>
+            <summary style={{ fontSize: 17, fontWeight: 800, cursor: "pointer" }}>✏️ 다르게 했으면 고치기</summary>
+            {label.uses.length > 1 && (
+              <>
+                <label style={S.label}>어디에 {fertNoun === "약" ? "쳤나요" : "줬나요"}?</label>
+                <select style={S.input} value={useIdx} onChange={(e) => setUseIdx(Number(e.target.value))}>
+                  <option value={-1}>고르기</option>
+                  {label.uses.map((u, i) => (
+                    <option key={i} value={i}>
+                      {u.crop}
+                      {u.target ? ` · ${u.target}` : ""}
+                    </option>
+                  ))}
+                  <option value={-2}>이 목록에 없음</option>
+                </select>
+              </>
+            )}
+            {chosenUse?.dilution_x ? (
+              <>
+                <label style={S.label}>통 크기(리터)</label>
+                <input style={S.input} inputMode="numeric" value={tankL} onChange={(e) => setTankL(e.target.value.replace(/[^0-9.]/g, ""))} />
+              </>
+            ) : null}
+            {plan?.waterL != null && cur.area && !onDrone ? (
+              <>
+                <label style={S.label}>실제로 쓴 물 (리터) — 적으면 다음부터 내 밭에 맞춰 계산해요</label>
+                <input
+                  style={S.input}
+                  data-testid="used-water"
+                  inputMode="decimal"
+                  placeholder={`예: ${Math.round(plan.waterL)}`}
+                  value={usedWater}
+                  onChange={(e) => setUsedWater(e.target.value.replace(/[^0-9.]/g, ""))}
+                />
+              </>
+            ) : null}
+            <label style={S.label}>실제로 쓴 양</label>
+            <input style={S.input} placeholder={curMode === "농사" ? "예: 20리터 3통" : "예: 분무기 1통"} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <label style={S.label}>메모 (자판의 마이크로 말해도 됩니다)</label>
+            <input style={S.input} value={memo} onChange={(e) => setMemo(e.target.value)} />
+          </details>
         </>
       )}
 
@@ -1952,22 +1951,17 @@ export default function PhotoDoctorV2() {
 
           {saved.nextDate && (
             <div style={S.card}>
-              <b>🔔 다음 방제 예정일: {niceDate(saved.nextDate)}</b>
+              <b style={{ fontSize: 19 }}>🔔 {niceDate(saved.nextDate)} 아침 7시</b>
+              <div style={{ marginTop: 4 }}>
+                {pushState === "ok" && "이 휴대폰 알림창으로 알려 드립니다."}
+                {pushState === "pending" && "알림을 맞추는 중입니다…"}
+                {pushState === "denied" && "알림이 꺼져 있어요. 휴대폰 설정 → 알림에서 이 앱(인터넷 창)을 켜 주세요. 앱 첫 화면에도 표시해 드려요."}
+                {pushState === "iphone-home" && "아이폰은 아래 공유 단추 → '홈 화면에 추가'로 앱을 깔면 알림이 옵니다. 지금은 앱 첫 화면에 표시해 드려요."}
+                {(pushState === "unsupported" || pushState === "server") && "이 휴대폰에서는 알림을 보낼 수 없어 앱 첫 화면에 표시해 드려요."}
+              </div>
               {saved.moa && (saved.category === "살충제" || saved.category === "살균제") && (
-                <div>오늘은 {saved.moa} 계통을 쳤으니, 다음에는 표시기호가 다른 약을 고르세요.</div>
+                <div style={{ marginTop: 4 }}>오늘은 {saved.moa} 계통을 쳤으니, 다음에는 표시기호가 다른 약을 고르세요.</div>
               )}
-              <a
-                href={calendarUrl(
-                  `${saved.field} 방제하는 날`,
-                  saved.nextDate,
-                  `포토닥터 농사일지: 지난번 ${saved.product ?? ""}${saved.moa ? ` (${saved.moa} 계통)` : ""}. 이번에는 다른 계통으로 바꿔 치세요.`
-                )}
-                target="_blank"
-                rel="noreferrer"
-                style={S.linkBtn}
-              >
-                휴대폰 달력에 알람 넣기
-              </a>
             </div>
           )}
 
