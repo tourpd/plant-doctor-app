@@ -107,6 +107,7 @@ type Diagnosis = {
   retake: string | null;
   crop_seen: string | null;
   crop_mismatch: boolean;
+  rx_crop?: string | null;
   causes: DiagCause[];
   now: string[];
   dont: string[];
@@ -1377,9 +1378,14 @@ export default function PhotoDoctorV2() {
               {diag.retake || "사진으로는 판단하기 어렵습니다. 아픈 부분을 밝은 곳에서 가까이 다시 찍어 주세요."}
             </div>
           )}
-          {diag.crop_mismatch && (
-            <div style={{ ...S.warn, marginTop: 10 }}>
-              사진 속 작물이 {diag.crop_seen ?? "다른 작물"}(으)로 보입니다. 지금 고른 밭({cur.crop})이 맞는지 확인하세요. 약은 등록된 작물에만 써야 합니다.
+          {diag.readable && diag.crop_seen && (
+            <div style={{ ...S.card, marginTop: 10, fontSize: 18, fontWeight: 800 }} data-testid="diag-crop">
+              🔎 사진 속 작물: <span style={{ color: GREEN }}>{diag.crop_seen}</span>
+              {diag.crop_mismatch && (
+                <div style={{ fontSize: 15, color: C.sub, fontWeight: 700, marginTop: 4 }}>
+                  내 밭({cur.crop})과 달라 {diag.rx_crop ?? diag.crop_seen} 기준으로 진단·약을 찾았습니다.
+                </div>
+              )}
             </div>
           )}
           {diag.causes.map((c, ci) => {
@@ -1408,7 +1414,7 @@ export default function PhotoDoctorV2() {
                     <div style={{ fontWeight: 900, color: GREEN, display: "flex", alignItems: "center", gap: 6 }}>
                       <Icon name="bottle" size={22} />
                       <span>
-                        내 {cur.crop} {c.rx.target ?? c.name}에 등록된 약{" "}
+                        {diag.rx_crop ?? cur.crop} {c.rx.target ?? c.name}에 등록된 약{" "}
                         {c.rx.total && c.rx.total > rx.length
                           ? `${c.rx.total.toLocaleString("ko-KR")}가지 중 계통별로 ${rx.length}가지`
                           : `${rx.length}가지`}
@@ -1466,7 +1472,7 @@ export default function PhotoDoctorV2() {
                   <div style={{ ...S.warn, marginTop: 8 }} data-testid={`rx-none-${ci}`}>
                     {c.rx.code === "upstream" || c.rx.code === "no-key"
                       ? "지금 등록 약 자료를 불러오지 못했습니다. 잠시 뒤 다시 해 주세요."
-                      : `내 ${cur.crop} ${c.name}에 등록된 약을 자료에서 찾지 못했습니다. 아무 약이나 치지 말고 농약사·농업기술센터에 확인하세요.`}
+                      : `${diag.rx_crop ?? cur.crop} ${c.name}에 등록된 약을 자료에서 찾지 못했습니다. 아무 약이나 치지 말고 농약사·농업기술센터에 확인하세요.`}
                   </div>
                 )}
                 {!pest && (

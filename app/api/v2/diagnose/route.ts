@@ -32,8 +32,8 @@ const SYSTEM_PROMPT = `
 {
   "readable": boolean,              // 작물(잎·줄기·열매·뿌리)이 보여 진단할 수 있으면 true
   "retake": string | null,          // 진단하기 어려우면 어떻게 다시 찍을지 (예: "잎 뒷면을 가까이 찍어 주세요")
-  "crop_seen": string | null,       // 사진 속 작물로 보이는 것
-  "crop_mismatch": boolean,         // 농민이 말한 작물과 사진 속 작물이 분명히 다르면 true
+  "crop_seen": string | null,       // 사진 속 작물 이름(표준 작물명 한 단어, 예: "고추", "쪽파", "양파", "벼", "장미"). 어떤 작물이든 사진만 보고 판단한다
+  "crop_mismatch": boolean,         // 농민 밭 작물과 사진 속 작물이 분명히 다르면 true (진단은 사진 속 작물 기준으로 한다)
   "causes": [                       // 가능성 높은 순서로 최대 3개
     {
       "name": string,
@@ -89,7 +89,7 @@ export async function POST(req: Request) {
       })
     );
     const farmer = [
-      crop && `작물: ${crop}`,
+      crop && `등록한 밭 작물(참고만, 사진 속 작물이 다르면 사진 기준): ${crop}`,
       farmType && `재배 방식: ${farmType}`,
       region && `지역: ${region}`,
       `지금: ${month}월`,
@@ -149,13 +149,16 @@ export async function POST(req: Request) {
         why: String(c.why ?? "").slice(0, 200),
       }));
 
-    // 병·해충이면 내 작물에 등록된 약을 자료에서 찾아 붙인다 (AI가 약 이름을 지어내지 않게)
+    // 어떤 작물이든 진단한다: 사진 속 작물이 밭 작물과 다르면 사진 속 작물 기준으로 약을 찾는다
+    const seen = String(parsed.crop_seen ?? "").replace(/[^가-힣a-zA-Z]/g, "").slice(0, 12);
+    const rxCrop = parsed.crop_mismatch && seen ? seen : crop || seen;
+    // 병·해충이면 그 작물에 등록된 약을 자료에서 찾아 붙인다 (AI가 약 이름을 지어내지 않게)
     const withRx = await Promise.all(
       causes.map(async (c) => {
-        if (!crop || (c.kind !== "병해" && c.kind !== "해충") || c.confidence < 15) {
+        if (!rxCrop || (c.kind !== "병해" && c.kind !== "해충") || c.confidence < 15) {
           return { ...c, rx: null };
         }
-        const r = await findForTarget(crop, c.name);
+        const r = await findForTarget(rxCrop, c.name);
         return {
           ...c,
           rx: {
@@ -178,6 +181,7 @@ export async function POST(req: Request) {
         retake: parsed.retake ?? null,
         crop_seen: parsed.crop_seen ?? null,
         crop_mismatch: !!parsed.crop_mismatch,
+        rx_crop: rxCrop || null,
         causes: withRx,
         now: (parsed.now ?? []).slice(0, 4),
         dont: (parsed.dont ?? []).slice(0, 3),
