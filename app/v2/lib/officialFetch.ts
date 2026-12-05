@@ -6,6 +6,7 @@ import { findLearned, logMiss } from "./learned";
 import { matchUseIndex } from "./logic";
 import { OFFICIAL_SOURCE, rowsToProducts } from "./official";
 import { PSIS_SOURCE, fetchPsisRows, fetchPsisTox, hasPsisKey } from "./psisFetch";
+import { ORGANIC_SOURCE, fetchOrganicRows } from "./organicFetch";
 
 /** 공식 등록 자료 열쇠가 하나라도 있는지. PSIS(전체 등록부)가 있으면 그것을 먼저 쓴다 */
 export const hasOfficialKey = (): boolean => hasPsisKey() || Boolean(process.env.MAFRA_API_KEY);
@@ -18,6 +19,7 @@ const API_NO = "API000000070";
 const TTL_MS = 6 * 60 * 60 * 1000; // 등록 자료는 자주 바뀌지 않아 6시간 기억해 둔다
 const cache = new Map<string, { at: number; rows: OfficialRow[] }>();
 const fromMafra = new Set<string>(); // PSIS에 없어 예전 자료에서 찾은 검색
+const fromOrganic = new Set<string>(); // 위 두 자료에 없어 유기농업 자재 정보에서 찾은 검색
 
 export type OfficialResult =
   | { ok: true; products: OfficialProduct[]; source?: string }
@@ -71,12 +73,24 @@ async function fetchRowsBy(filters: Record<string, string>): Promise<OfficialRow
 }
 
 export async function fetchRows(name: string): Promise<OfficialRow[]> {
-  return fetchRowsBy({ C_BRAND_NM: name });
+  const rows = await fetchRowsBy({ C_BRAND_NM: name });
+  if (rows.length > 0 || !process.env.MAFRA_API_KEY) return rows;
+  // 농약 등록부·병해충별 자재 정보에 없으면 유기농업 자재 정보(공시·품질인증 자재 전체)에서 한 번 더 찾는다
+  const cacheKey = JSON.stringify({ ORGANIC: name });
+  const hit = cache.get(cacheKey);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.rows;
+  const org = await fetchOrganicRows({ BRAND_NM: name }).catch(() => [] as OfficialRow[]);
+  if (cache.size > 300) cache.clear();
+  cache.set(cacheKey, { at: Date.now(), rows: org });
+  if (org.length > 0) fromOrganic.add(JSON.stringify({ C_BRAND_NM: name }));
+  return org;
 }
 
 /** 그 상표 검색이 실제로 어느 자료에서 나왔는지 (출처 표시용) */
 export function sourceOfName(name: string): string {
-  return fromMafra.has(JSON.stringify({ C_BRAND_NM: name })) ? OFFICIAL_SOURCE : officialSource();
+  const k = JSON.stringify({ C_BRAND_NM: name });
+  if (fromOrganic.has(k)) return ORGANIC_SOURCE;
+  return fromMafra.has(k) ? OFFICIAL_SOURCE : officialSource();
 }
 
 /** 상표명(일부만 넣어도 됨)으로 공식 등록 제품을 찾는다 */
@@ -103,7 +117,7 @@ export async function findOfficial(rawName: string, crop = ""): Promise<Official
     // 이름이 똑같은 제품을 먼저
     const same = (p: OfficialProduct) => p.product_name.replace(/\s+/g, "") === name;
     products.sort((a, b) => Number(same(b)) - Number(same(a)));
-    return { ok: true, products, source: rows.length > 0 && (sourceOfName(name) === OFFICIAL_SOURCE || sourceOfName(spaced) === OFFICIAL_SOURCE) ? OFFICIAL_SOURCE : officialSource() };
+    return { ok: true, products, source: [sourceOfName(name), sourceOfName(spaced)].find((x) => x !== officialSource()) ?? officialSource() };
   } catch (e) {
     const msg = String((e as { message?: string })?.message ?? e);
     return { ok: false, code: "upstream", detail: msg.replace(/apiKey=[^&\s]+/gi, "apiKey=***").slice(0, 160) };
@@ -134,7 +148,16 @@ export async function findForTarget(crop: string, rawTarget: string): Promise<Ta
   if (target.length < 2 || c.length < 1) return { ok: false, code: "bad-name", products: maker };
   if (!hasOfficialKey()) return { ok: false, code: "no-key", products: maker };
   try {
-    const rows = await fetchRowsBy({ C_CROP_NM: c, C_APLCN_DSINST_NM: target });
+    const official = await fetchRowsBy({ C_CROP_NM: c, C_APLCN_DSINST_NM: target });
+    // 유기농업 자재 정보에서도 같은 병해충에 등록된 자재를 찾아 붙인다 (이 자료는 작물로 걸러 찾지 못해 받은 뒤 거른다)
+    const organic = process.env.MAFRA_API_KEY
+      ? (await fetchOrganicRows({ APLCN_DSINST_NM: target }).catch(() => [] as OfficialRow[])).filter((r) => {
+          const rc = (r.C_CROP_NM ?? "").replace(/\s+/g, "");
+          return !rc || rc.includes(c) || c.includes(rc) || /작물|공통/.test(rc);
+        })
+      : [];
+    const have = new Set(official.map((r) => (r.C_BRAND_NM ?? "").replace(/\s+/g, "")));
+    const rows = [...official, ...organic.filter((r) => !have.has((r.C_BRAND_NM ?? "").replace(/\s+/g, "")))];
     const products = rowsToProducts(rows, crop).map((p) => {
       const i = p.uses.findIndex((u) => matchUseIndex([u], crop) === 0 && (u.target ?? "").replace(/\s+/g, "").includes(target));
       return { ...p, my_use_index: i >= 0 ? i : p.my_use_index };
