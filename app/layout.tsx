@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Roboto_Mono } from "next/font/google"; // ✅ 대체 폰트
 import "./globals.css";
 
@@ -20,11 +20,17 @@ const robotoMono = Roboto_Mono({
 export const metadata: Metadata = {
   title: "포토닥터",
   description: "사진 한 장으로 당신의 작물을 진단합니다",
+  // 머리 태그를 metadata로 둔다: 그래야 /v2(농사일지)가 자기 이름·아이콘으로 덮어쓸 수 있다 (포토닥터 출력은 그대로)
+  manifest: "/manifest.json",
+  applicationName: "포토닥터",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "포토닥터" },
   icons: {
     icon: "/logo-photodoctor.png",
     apple: "/logo-photodoctor.png",
   },
 };
+
+export const viewport: Viewport = { themeColor: "#2ecc71" };
 
 export default function RootLayout({
   children,
@@ -33,21 +39,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko">
-      <head>
-        {/* ✅ PWA 핵심 */}
-        <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#2ecc71" />
-        <meta name="application-name" content="포토닥터" />
-
-        {/* ✅ iOS 홈화면 설치 대응 */}
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="포토닥터" />
-        <link rel="apple-touch-icon" href="/logo-photodoctor.png" />
-
-        {/* ✅ 기본 파비콘 */}
-        <link rel="icon" href="/logo-photodoctor.png" />
-      </head>
 
       <body className={`${inter.variable} ${robotoMono.variable} antialiased`}>
         {children}
