@@ -7,6 +7,7 @@ import { normalizeImage } from "../../../../lib/serverImage";
 import { aiFailure, errCode, isSpendLimit, safeJsonParse } from "../../../v2/lib/aiUtil";
 import { diversifyByMoa } from "../../../v2/lib/official";
 import { findForTarget, officialSource, withTox } from "../../../v2/lib/officialFetch";
+import { evidencePrompt, evidenceSummary, gatherEvidence, hasEvidence, RECHECK_RULES, weatherGuard } from "../../../v2/lib/diagEvidence";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -129,7 +130,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, ...aiFailure(lastErr, "진단할 수") }, { status: 502 });
     }
 
-    const parsed = safeJsonParse(completion.choices[0].message.content ?? "") as {
+    type Parsed = {
       readable?: boolean;
       retake?: string | null;
       crop_seen?: string | null;
@@ -138,16 +139,66 @@ export async function POST(req: Request) {
       now?: string[];
       dont?: string[];
       check?: string[];
+      evidence_used?: string[];
     };
-    const causes = (Array.isArray(parsed.causes) ? parsed.causes : [])
-      .filter((c) => c && typeof c.name === "string" && c.name.trim())
-      .slice(0, 3)
-      .map((c) => ({
-        name: c.name.trim().slice(0, 30),
-        kind: ["병해", "해충", "생리장해", "환경"].includes(c.kind) ? c.kind : "병해",
-        confidence: Math.max(0, Math.min(100, Math.round(Number(c.confidence) || 0))),
-        why: String(c.why ?? "").slice(0, 200),
-      }));
+    const cleanCauses = (p: Parsed) =>
+      (Array.isArray(p.causes) ? p.causes : [])
+        .filter((c) => c && typeof c.name === "string" && c.name.trim())
+        .slice(0, 3)
+        .map((c) => ({
+          name: c.name.trim().slice(0, 30),
+          kind: ["병해", "해충", "생리장해", "환경"].includes(c.kind) ? c.kind : "병해",
+          confidence: Math.max(0, Math.min(100, Math.round(Number(c.confidence) || 0))),
+          why: String(c.why ?? "").slice(0, 240),
+        }));
+    let parsed = safeJsonParse(completion.choices[0].message.content ?? "") as Parsed;
+    let causes = cleanCauses(parsed);
+
+    // ── 2단계: 근거(전문가 사례·도감·예찰·날씨·스마트팜 하우스 기준)를 모아 다시 판정 ──
+    // V2_EVIDENCE=off 로 끌 수 있다. 실패하거나 시간이 넘으면 1차 판정을 그대로 쓴다.
+    let evidence: ReturnType<typeof evidenceSummary> | null = null;
+    const evCrop = (parsed.crop_mismatch && parsed.crop_seen ? String(parsed.crop_seen) : crop || String(parsed.crop_seen ?? "")).slice(0, 12);
+    if (process.env.V2_EVIDENCE !== "off" && parsed.readable !== false && causes.length && evCrop) {
+      try {
+        const g = await gatherEvidence({ crop: evCrop, region, farmType, causes, at: new Date(), ms: 12000 });
+        if (hasEvidence(g)) {
+          const { text, caseImages } = await evidencePrompt(g, { crop_seen: parsed.crop_seen, causes }, farmer);
+          const second = await openai.chat.completions.create(
+            {
+              model: MODELS[0],
+              temperature: 0,
+              seed: 7,
+              max_tokens: 1400,
+              response_format: { type: "json_object" },
+              messages: [
+                { role: "system", content: `${SYSTEM_PROMPT}\n\n${RECHECK_RULES}` },
+                {
+                  role: "user",
+                  content: [
+                    { type: "text", text },
+                    ...parts,
+                    ...caseImages.map((url) => ({ type: "image_url" as const, image_url: { url, detail: "low" as const } })),
+                  ],
+                },
+              ],
+            },
+            { timeout: 25000, maxRetries: 0 }
+          );
+          const p2 = safeJsonParse(second.choices[0].message.content ?? "") as Parsed;
+          const c2 = cleanCauses(p2);
+          if (c2.length) {
+            const guarded = weatherGuard(c2, g);
+            parsed = { ...parsed, ...p2, crop_seen: p2.crop_seen ?? parsed.crop_seen, crop_mismatch: p2.crop_mismatch ?? parsed.crop_mismatch };
+            causes = guarded.causes;
+            evidence = evidenceSummary(g, Array.isArray(p2.evidence_used) ? p2.evidence_used.map(String) : [], guarded.notes);
+          } else {
+            evidence = evidenceSummary(g, [], []);
+          }
+        }
+      } catch (e) {
+        console.error("⚠️ DIAG EVIDENCE (1차 판정 사용):", e);
+      }
+    }
 
     // 어떤 작물이든 진단한다: 사진 속 작물이 밭 작물과 다르면 사진 속 작물 기준으로 약을 찾는다
     const seen = String(parsed.crop_seen ?? "").replace(/[^가-힣a-zA-Z]/g, "").slice(0, 12);
@@ -186,6 +237,7 @@ export async function POST(req: Request) {
         now: (parsed.now ?? []).slice(0, 4),
         dont: (parsed.dont ?? []).slice(0, 3),
         check: (parsed.check ?? []).slice(0, 3),
+        evidence,
       },
     });
   } catch (e: unknown) {

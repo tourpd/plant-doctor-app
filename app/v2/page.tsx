@@ -112,6 +112,8 @@ type Diagnosis = {
   now: string[];
   dont: string[];
   check: string[];
+  /** 2단계 재판정에 쓴 근거 (없으면 사진만으로 판정) */
+  evidence?: { sources: string[]; used: string[]; notes: string[] } | null;
 };
 
 const GREEN = "#1f6b3b";
@@ -1483,6 +1485,26 @@ export default function PhotoDoctorV2() {
               </div>
             );
           })}
+          {diag.readable && (
+            <div style={{ ...S.card, background: "#f4f7f2", boxShadow: "none" }} data-testid="diag-evidence">
+              <div style={{ fontWeight: 900, color: GREEN }}>📚 이렇게 판단했어요</div>
+              {diag.evidence && diag.evidence.sources.length > 0 ? (
+                <>
+                  <div style={{ marginTop: 6, fontSize: 14, color: C.sub }}>사진과 함께 아래 자료를 맞춰 보고 다시 판정했습니다.</div>
+                  {diag.evidence.sources.map((x, i) => (
+                    <div key={i} style={{ marginTop: 6, fontWeight: 700 }}>· {x}</div>
+                  ))}
+                  {diag.evidence.notes.map((x, i) => (
+                    <div key={`n${i}`} style={{ marginTop: 6, fontSize: 13, color: C.sub }}>※ {x}</div>
+                  ))}
+                </>
+              ) : (
+                <div style={{ marginTop: 6, fontSize: 14, color: C.sub }}>
+                  이번에는 사진만 보고 판단했습니다. 밭 지역을 등록하면 날씨·병해충 예찰 자료까지 맞춰 봅니다.
+                </div>
+              )}
+            </div>
+          )}
           {(
             [
               ["✅ 지금 할 일", diag.now, "check", GREEN, C.leafSoft],
