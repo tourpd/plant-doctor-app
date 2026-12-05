@@ -356,8 +356,8 @@ export default function PhotoDoctorV2() {
     const link = (rel: string) => () => Object.assign(document.createElement("link"), { rel });
     const meta = (name: string) => () => Object.assign(document.createElement("meta"), { name });
     set('link[rel="manifest"]', link("manifest"), "href", "/farm-diary/manifest.json");
-    set('link[rel="apple-touch-icon"]', link("apple-touch-icon"), "href", "/farm-diary/farm-diary-apple-180.png");
-    set('link[rel="icon"]', link("icon"), "href", "/farm-diary/farm-diary-192.png");
+    set('link[rel="apple-touch-icon"]', link("apple-touch-icon"), "href", "/farm-diary/farm-diary-apple-180.png?v=2");
+    set('link[rel="icon"]', link("icon"), "href", "/farm-diary/farm-diary-192.png?v=2");
     set('meta[name="apple-mobile-web-app-title"]', meta("apple-mobile-web-app-title"), "content", "농사일지");
     set('meta[name="theme-color"]', meta("theme-color"), "content", "#1f6b3a");
     // Next가 제목을 다시 쓰므로 한 박자 뒤에 맞춘다

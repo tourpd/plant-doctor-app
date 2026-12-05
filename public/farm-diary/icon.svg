@@ -1,32 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2f8f4e"/><stop offset="1" stop-color="#1b5e34"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2FA35B"/><stop offset="1" stop-color="#0E5A34"/>
     </linearGradient>
-    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8fd16a"/><stop offset="1" stop-color="#3fa34d"/>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE07A"/><stop offset="1" stop-color="#FFB627"/>
     </linearGradient>
+    <linearGradient id="leafL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C8F27A"/><stop offset="1" stop-color="#5DBB3F"/>
+    </linearGradient>
+    <linearGradient id="leafR" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#B4EC63"/><stop offset="1" stop-color="#3FA43A"/>
+    </linearGradient>
+    <clipPath id="lens"><circle cx="256" cy="262" r="146"/></clipPath>
   </defs>
   <rect width="512" height="512" fill="url(#bg)"/>
-  <circle cx="388" cy="126" r="46" fill="#ffc94a"/>
-  <circle cx="388" cy="126" r="46" fill="none" stroke="#ffe08a" stroke-width="6" opacity=".6"/>
-  <!-- notebook -->
-  <g transform="translate(118 168)">
-    <rect x="0" y="0" width="276" height="250" rx="26" fill="#fffaf0"/>
-    <rect x="0" y="0" width="276" height="250" rx="26" fill="none" stroke="#e8dcc0" stroke-width="4"/>
-    <g fill="#1b5e34">
-      <circle cx="56" cy="0" r="12"/><circle cx="112" cy="0" r="12"/><circle cx="168" cy="0" r="12"/><circle cx="224" cy="0" r="12"/>
-    </g>
-    <g stroke="#d9cfb6" stroke-width="7" stroke-linecap="round">
-      <line x1="36" y1="178" x2="240" y2="178"/><line x1="36" y1="214" x2="190" y2="214"/>
-    </g>
-    <!-- soil -->
-    <path d="M86 150 Q138 128 190 150 Z" fill="#8a5a2b"/>
+  <!-- 카메라 몸체: 둥근 사각 + 셔터 턱 -->
+  <path d="M196 92h120a14 14 0 0 1 13 9l9 23h-164l9-23a14 14 0 0 1 13-9z" fill="#FFF8E7"/>
+  <rect x="64" y="118" width="384" height="300" rx="64" fill="#FFF8E7"/>
+  <circle cx="392" cy="160" r="12" fill="#F2A93B"/>
+  <!-- 렌즈 -->
+  <circle cx="256" cy="262" r="164" fill="#0E5A34"/>
+  <g clip-path="url(#lens)">
+    <rect x="100" y="110" width="320" height="320" fill="#E9F7DA"/>
+    <!-- 밭 고랑 -->
+    <path d="M90 330 Q256 280 422 330 V430 H90Z" fill="#7A4E2D"/>
+    <path d="M90 352 Q256 304 422 352" stroke="#A0703F" stroke-width="10" fill="none"/>
+    <path d="M90 384 Q256 338 422 384" stroke="#A0703F" stroke-width="10" fill="none"/>
+    <!-- 새싹 -->
+    <path d="M256 318 C254 270 258 236 262 206" stroke="#2E8B3A" stroke-width="16" stroke-linecap="round" fill="none"/>
+    <path d="M258 250 C214 254 170 232 160 190 C206 180 248 204 258 250Z" fill="url(#leafL)"/>
+    <path d="M262 212 C280 160 330 138 372 150 C366 198 318 226 262 212Z" fill="url(#leafR)"/>
+    <path d="M258 248 C226 236 200 220 182 198" stroke="#3E9A35" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M264 210 C296 190 324 172 352 160" stroke="#2E8B3A" stroke-width="5" fill="none" stroke-linecap="round"/>
   </g>
-  <!-- sprout -->
-  <path d="M256 318 C256 280 254 248 256 214" stroke="#2f8f3e" stroke-width="14" fill="none" stroke-linecap="round"/>
-  <path d="M256 250 C214 252 180 226 170 184 C214 180 248 204 256 250 Z" fill="url(#leaf)"/>
-  <path d="M256 226 C300 230 338 204 348 156 C298 152 262 180 256 226 Z" fill="url(#leaf)"/>
-  <path d="M256 250 C228 236 206 214 194 196" stroke="#2f8f3e" stroke-width="4" fill="none" opacity=".5"/>
-  <path d="M256 226 C286 212 312 190 326 170" stroke="#2f8f3e" stroke-width="4" fill="none" opacity=".5"/>
+  <circle cx="256" cy="262" r="146" fill="none" stroke="#1F7A45" stroke-width="10"/>
+  <!-- 렌즈 반사 -->
+  <path d="M168 196 A100 100 0 0 1 220 140" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="12" stroke-linecap="round" fill="none"/>
 </svg>
