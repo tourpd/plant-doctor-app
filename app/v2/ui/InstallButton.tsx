@@ -32,7 +32,7 @@ export function InstallButton() {
   return (
     <div style={{ background: "#fff", borderRadius: 16, padding: 14, margin: "10px 0", display: "flex", gap: 12, alignItems: "center", border: "1px solid #d7e6d2" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/farm-diary/farm-diary-192.png?v=2" alt="" width={56} height={56} style={{ borderRadius: 14 }} />
+      <img src="/farm-diary/farm-diary-192.png?v=3" alt="" width={56} height={56} style={{ borderRadius: 14 }} />
       <div style={{ flex: 1 }}>
         <div style={{ fontWeight: 900, fontSize: 18 }}>휴대폰 화면에 깔기</div>
         {help ? (

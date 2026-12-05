@@ -1,40 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2FA35B"/><stop offset="1" stop-color="#0E5A34"/>
-    </linearGradient>
-    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFE07A"/><stop offset="1" stop-color="#FFB627"/>
-    </linearGradient>
-    <linearGradient id="leafL" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#C8F27A"/><stop offset="1" stop-color="#5DBB3F"/>
-    </linearGradient>
-    <linearGradient id="leafR" x1="1" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#B4EC63"/><stop offset="1" stop-color="#3FA43A"/>
-    </linearGradient>
-    <clipPath id="lens"><circle cx="256" cy="262" r="146"/></clipPath>
-  </defs>
-  <rect width="512" height="512" fill="url(#bg)"/>
-  <!-- 카메라 몸체: 둥근 사각 + 셔터 턱 -->
-  <path d="M196 92h120a14 14 0 0 1 13 9l9 23h-164l9-23a14 14 0 0 1 13-9z" fill="#FFF8E7"/>
-  <rect x="64" y="118" width="384" height="300" rx="64" fill="#FFF8E7"/>
-  <circle cx="392" cy="160" r="12" fill="#F2A93B"/>
-  <!-- 렌즈 -->
-  <circle cx="256" cy="262" r="164" fill="#0E5A34"/>
-  <g clip-path="url(#lens)">
-    <rect x="100" y="110" width="320" height="320" fill="#E9F7DA"/>
-    <!-- 밭 고랑 -->
-    <path d="M90 330 Q256 280 422 330 V430 H90Z" fill="#7A4E2D"/>
-    <path d="M90 352 Q256 304 422 352" stroke="#A0703F" stroke-width="10" fill="none"/>
-    <path d="M90 384 Q256 338 422 384" stroke="#A0703F" stroke-width="10" fill="none"/>
-    <!-- 새싹 -->
-    <path d="M256 318 C254 270 258 236 262 206" stroke="#2E8B3A" stroke-width="16" stroke-linecap="round" fill="none"/>
-    <path d="M258 250 C214 254 170 232 160 190 C206 180 248 204 258 250Z" fill="url(#leafL)"/>
-    <path d="M262 212 C280 160 330 138 372 150 C366 198 318 226 262 212Z" fill="url(#leafR)"/>
-    <path d="M258 248 C226 236 200 220 182 198" stroke="#3E9A35" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <path d="M264 210 C296 190 324 172 352 160" stroke="#2E8B3A" stroke-width="5" fill="none" stroke-linecap="round"/>
-  </g>
-  <circle cx="256" cy="262" r="146" fill="none" stroke="#1F7A45" stroke-width="10"/>
-  <!-- 렌즈 반사 -->
-  <path d="M168 196 A100 100 0 0 1 220 140" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="12" stroke-linecap="round" fill="none"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0F4D2E"/><circle cx="256" cy="180" r="104" fill="#FFC93C"/><g transform="translate(0,4)">
+<path d="M256 250 C255 222 256 200 259 178" stroke="#1F7A3E" stroke-width="15" stroke-linecap="round" fill="none"/>
+<path d="M256 214 C214 218 176 196 168 156 C210 148 248 170 256 214Z" fill="#4CC36B"/>
+<path d="M259 182 C272 136 316 112 356 122 C352 166 306 194 259 182Z" fill="#2E9E4F"/></g><path d="M150 262 Q256 236 362 262" stroke="#8B5A2B" stroke-width="14" stroke-linecap="round" fill="none"/>
+<text x="256" y="340" text-anchor="middle" font-family="Noto Sans CJK KR" font-weight="700" font-size="46" fill="#FFC93C" letter-spacing="2">포토닥터</text>
+<text x="256" y="420" text-anchor="middle" font-family="Noto Sans CJK KR" font-weight="900" font-size="82" fill="#FFFFFF">농사일지</text></svg>
