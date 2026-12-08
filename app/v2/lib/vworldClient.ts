@@ -6,7 +6,7 @@ import { parseAddress, parseParcel, type Parcel } from "./vworldParse";
 // 휴대폰용 열쇠는 Vercel 환경변수 NEXT_PUBLIC_VWORLD_KEY 에 대표님이 직접 넣는다(공개용으로 표시된 열쇠).
 // 서버용 VWORLD_KEY 는 그대로 서버에만 둔다. 공개 열쇠가 없으면 예전처럼 서버를 거친다.
 const KEY = (process.env.NEXT_PUBLIC_VWORLD_KEY ?? "").trim();
-const DOMAIN = process.env.NEXT_PUBLIC_VWORLD_DOMAIN ?? "";
+const DOMAIN = process.env.NEXT_PUBLIC_VWORLD_DOMAIN ?? "https://plant-doctor-app.vercel.app";
 export function hasDirect() {
   return !!KEY;
 }
