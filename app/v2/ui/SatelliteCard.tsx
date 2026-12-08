@@ -9,6 +9,8 @@ import type { SatImage, SatPoint } from "../lib/satellite";
 import { greenWord, ndviColor, satAdvice } from "../lib/satAdvice";
 import { REGIONS } from "../lib/regions";
 import { C, Icon } from "./graphics";
+import { hasDirect, lookupDirect, type Lookup } from "../lib/vworldClient";
+import type { Parcel } from "../lib/vworldParse";
 
 type SatData = { ok: boolean; series: SatPoint[]; image: SatImage | null; source: string; error?: string };
 
@@ -127,7 +129,7 @@ export function SatelliteCard(props: {
     let alive = true;
     fetch("/api/v2/vworld/parcel?ping=1")
       .then((r) => r.json())
-      .then((d) => alive && setMapOn(!!d?.on))
+      .then((d) => alive && setMapOn(!!d?.on || hasDirect()))
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -138,7 +140,14 @@ export function SatelliteCard(props: {
     setBusy(true);
     setMsg("");
     try {
-      const d = await fetch(`/api/v2/vworld/parcel?${q}`).then((r) => r.json());
+      // 휴대폰에서 브이월드를 바로 부르고, 안 되면 우리 서버를 거쳐 한 번 더
+      let d: Lookup | { ok: boolean; error?: string; lat: number; lon: number; parcel?: Parcel | null } | null = null;
+      if (hasDirect()) {
+        const sp = new URLSearchParams(q);
+        const text = sp.get("q");
+        d = await lookupDirect(text ? { text } : { lat: Number(sp.get("lat")), lon: Number(sp.get("lon")) }).catch(() => null);
+      }
+      if (!d) d = await fetch(`/api/v2/vworld/parcel?${q}`).then((r) => r.json());
       if (!d?.ok) setMsg(d?.error ?? "지도 자료를 가져오지 못했습니다.");
       else {
         setMapAt({ lat: d.lat, lon: d.lon });

@@ -3,6 +3,7 @@
 // 항공사진 지도 — 손가락으로 끌어 옮기고, 눌러서 내 밭을 고른다 (지도 라이브러리 없이 타일만 깐다)
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
+import { vwTile } from "../lib/vworldClient";
 
 const T = 256;
 const lon2x = (lon: number, z: number) => ((lon + 180) / 360) * 2 ** z * T;
@@ -77,7 +78,7 @@ export function FieldMap(props: {
           // eslint-disable-next-line @next/next/no-img-element
           <img
             key={t.key}
-            src={`/api/v2/vworld/tile?z=${z}&x=${t.x}&y=${t.y}`}
+            src={vwTile(z, t.x, t.y)}
             alt=""
             draggable={false}
             style={{ position: "absolute", left: t.px, top: t.py, width: T, height: T, pointerEvents: "none" }}
