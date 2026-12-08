@@ -3,11 +3,28 @@ import { NextResponse } from "next/server";
 import { VWORLD_KEY, findAddress, parcelAt } from "../../../../v2/lib/vworld";
 
 export const runtime = "nodejs";
+// 브이월드는 해외 서버 접속을 막는 경우가 있어 서울 지역에서 돈다
+export const preferredRegion = "icn1";
 
 export async function GET(req: Request) {
   const u = new URL(req.url);
   if (u.searchParams.get("ping")) return NextResponse.json({ ok: true, on: !!VWORLD_KEY });
   if (!VWORLD_KEY) return NextResponse.json({ ok: false, error: "지도 열쇠가 아직 없습니다." }, { status: 503 });
+  if (u.searchParams.get("diag")) {
+    // 열쇠 값은 내보내지 않고, 브이월드가 뭐라고 답하는지만 본다
+    const k = VWORLD_KEY;
+    const shape = { len: k.length, dash: (k.match(/-/g) ?? []).length, trimmed: k === k.trim(), head: k.slice(0, 3) };
+    const out: Record<string, unknown> = { shape, region: process.env.VERCEL_REGION ?? "" };
+    try {
+      const r = await fetch(`https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=1&page=1&type=address&category=parcel&format=json&query=${encodeURIComponent("홍성군 홍성읍 오관리 1")}&key=${encodeURIComponent(k)}&domain=${encodeURIComponent(process.env.VWORLD_DOMAIN ?? "https://plant-doctor-app.vercel.app")}`, { cache: "no-store" });
+      out.search = { status: r.status, body: (await r.text()).split(k).join("***").slice(0, 300) };
+    } catch (e) { out.search = String(e); }
+    try {
+      const r = await fetch(`https://api.vworld.kr/req/wmts/1.0.0/${k}/Satellite/17/51046/111622.jpeg`, { cache: "no-store" });
+      out.tile = { status: r.status, type: r.headers.get("content-type"), body: r.ok ? "" : (await r.text()).split(k).join("***").slice(0, 200) };
+    } catch (e) { out.tile = String(e); }
+    return NextResponse.json(out);
+  }
   try {
     let lat = Number(u.searchParams.get("lat")), lon = Number(u.searchParams.get("lon"));
     const text = (u.searchParams.get("q") ?? "").trim().slice(0, 80);

@@ -2,6 +2,7 @@
 import { VWORLD_KEY } from "../../../../v2/lib/vworld";
 
 export const runtime = "nodejs";
+export const preferredRegion = "icn1";
 
 export async function GET(req: Request) {
   const u = new URL(req.url);
