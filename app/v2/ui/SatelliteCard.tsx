@@ -3,7 +3,8 @@
 // 위성으로 본 내 밭 — 농사일지 첫 화면 카드
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Field } from "../lib/store";
+import type { Field, FieldSpot } from "../lib/store";
+import { FieldMap } from "./FieldMap";
 import type { SatImage, SatPoint } from "../lib/satellite";
 import { greenWord, ndviColor, satAdvice } from "../lib/satAdvice";
 import { REGIONS } from "../lib/regions";
@@ -12,7 +13,7 @@ import { C, Icon } from "./graphics";
 type SatData = { ok: boolean; series: SatPoint[]; image: SatImage | null; source: string; error?: string };
 
 /** 밭 자리를 정확히 아는지: 직접 찍은 자리 > 등록할 때 휴대폰 위치 (시청 좌표는 밭 자리가 아니다) */
-export function spotOf(f: Field | null | undefined): { lat: number; lon: number } | null {
+export function spotOf(f: Field | null | undefined): FieldSpot | null {
   if (!f) return null;
   if (f.spot) return f.spot;
   if (f.lat === undefined || f.lon === undefined) return null;
@@ -49,6 +50,11 @@ function Pic(props: { img: SatImage; kind: "rgb" | "ndvi"; label: string }) {
     <figure style={{ margin: 0, flex: 1, minWidth: 0 }}>
       <div style={{ position: "relative", width: "100%", aspectRatio: `${img.w} / ${img.h}`, borderRadius: 12, overflow: "hidden", background: "#ddd" }}>
         <canvas ref={ref} width={img.w} height={img.h} style={{ width: "100%", height: "100%", display: "block" }} />
+        {img.ring && img.ring.length >= 3 ? (
+          <svg viewBox={`0 0 ${img.w} ${img.h}`} preserveAspectRatio="none" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+            <polygon points={img.ring.map((p) => p.join(",")).join(" ")} fill="none" stroke="#fff" strokeWidth={0.5} />
+          </svg>
+        ) : (
         <div
           aria-hidden="true"
           style={{
@@ -63,6 +69,7 @@ function Pic(props: { img: SatImage; kind: "rgb" | "ndvi"; label: string }) {
             boxSizing: "border-box",
           }}
         />
+        )}
       </div>
       <figcaption style={{ textAlign: "center", fontSize: 15, fontWeight: 800, marginTop: 4 }}>{props.label}</figcaption>
     </figure>
@@ -99,7 +106,7 @@ function Trend({ series }: { series: SatPoint[] }) {
 
 export function SatelliteCard(props: {
   field: Field;
-  onSaveSpot: (spot: { lat: number; lon: number } | null) => void;
+  onSaveSpot: (spot: FieldSpot | null) => void;
   photo: ReactNode; // 진단 사진 찍기 단추
 }) {
   const { field } = props;
@@ -108,12 +115,54 @@ export function SatelliteCard(props: {
   const [locating, setLocating] = useState(false);
   const [msg, setMsg] = useState("");
   const [open, setOpen] = useState(true);
+  // 항공사진 지도(브이월드)를 쓸 수 있는지, 그리고 지도에서 밭 고르기
+  const [mapOn, setMapOn] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [pick, setPick] = useState<FieldSpot | null>(null);
+  const [pickArea, setPickArea] = useState(0);
+  const [mapAt, setMapAt] = useState<{ lat: number; lon: number } | null>(null);
+  const [addrQ, setAddrQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/v2/vworld/parcel?ping=1")
+      .then((r) => r.json())
+      .then((d) => alive && setMapOn(!!d?.on))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function lookup(q: string) {
+    setBusy(true);
+    setMsg("");
+    try {
+      const d = await fetch(`/api/v2/vworld/parcel?${q}`).then((r) => r.json());
+      if (!d?.ok) setMsg(d?.error ?? "지도 자료를 가져오지 못했습니다.");
+      else {
+        setMapAt({ lat: d.lat, lon: d.lon });
+        if (d.parcel) {
+          setPick({ lat: d.parcel.lat, lon: d.parcel.lon, ring: d.parcel.ring, addr: d.parcel.addr });
+          setPickArea(d.parcel.areaM2);
+        } else {
+          setPick({ lat: d.lat, lon: d.lon });
+          setPickArea(0);
+          setMsg("이 자리의 지번 경계를 찾지 못했습니다. 찍은 자리로 저장할 수 있어요.");
+        }
+      }
+    } catch {
+      setMsg("지도 자료를 가져오지 못했습니다.");
+    }
+    setBusy(false);
+  }
 
   const lat = spot?.lat, lon = spot?.lon, area = field.area;
   const query = (() => {
     if (lat === undefined || lon === undefined) return "";
     const q = new URLSearchParams({ lat: lat.toFixed(5), lon: lon.toFixed(5) });
     if (area) q.set("area", String(area));
+    if (spot?.ring && spot.ring.length >= 3) q.set("ring", spot.ring.map((p) => p.join(",")).join(";"));
     return q.toString();
   })();
   useEffect(() => {
@@ -143,7 +192,10 @@ export function SatelliteCard(props: {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLocating(false);
-        props.onSaveSpot({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+        if (mapOn) {
+          setPicking(true);
+          void lookup(`lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
+        } else props.onSaveSpot({ lat: pos.coords.latitude, lon: pos.coords.longitude });
       },
       () => {
         setLocating(false);
@@ -173,6 +225,82 @@ export function SatelliteCard(props: {
   );
 
   const card = { background: "#fff", borderRadius: 20, padding: 16, marginTop: 12, boxShadow: "0 1px 0 #d9e2d8", borderLeft: `8px solid ${C.water}` } as const;
+
+  const start = mapAt ?? spot ?? (field.lat !== undefined && field.lon !== undefined ? { lat: field.lat, lon: field.lon } : null);
+  if (mapOn && start && (picking || !spot)) {
+    return (
+      <div style={card} data-testid="sat-card">
+        {head}
+        {open && (
+          <>
+            <div style={{ marginTop: 10, fontWeight: 800 }}>지도를 끌어서 옮기고, <b>내 밭을 손가락으로 눌러</b> 주세요.</div>
+            <form
+              style={{ display: "flex", gap: 8, marginTop: 8 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (addrQ.trim()) void lookup(`q=${encodeURIComponent(addrQ.trim())}`);
+              }}
+            >
+              <input
+                data-testid="sat-addr"
+                value={addrQ}
+                onChange={(e) => setAddrQ(e.target.value)}
+                placeholder="지번 주소 (예: 홍성군 홍북읍 ○○리 123)"
+                enterKeyHint="search"
+                style={{ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 12, border: "2px solid #cbd5e1", padding: "6px 10px", fontSize: 16 }}
+              />
+              <button type="submit" disabled={busy} style={{ minWidth: 64, borderRadius: 12, border: "none", background: C.water, color: "#fff", fontWeight: 900, fontSize: 16 }}>
+                찾기
+              </button>
+            </form>
+            <div style={{ marginTop: 8 }}>
+              <FieldMap
+                key={`${start.lat.toFixed(5)},${start.lon.toFixed(5)}`}
+                lat={start.lat}
+                lon={start.lon}
+                zoom={mapAt || spot ? 18 : 15}
+                height={320}
+                ring={pick?.ring}
+                onPick={(la, lo) => void lookup(`lat=${la.toFixed(6)}&lon=${lo.toFixed(6)}`)}
+              />
+            </div>
+            {busy && <div style={{ marginTop: 6, fontWeight: 800, color: C.sub }}>밭 경계를 찾는 중…</div>}
+            {pick && !busy && (
+              <div style={{ marginTop: 8, fontWeight: 800 }} data-testid="sat-pick">
+                {pick.addr || "찍은 자리"}
+                {pickArea > 0 ? ` · 약 ${Math.round(pickArea / 3.3058).toLocaleString("ko-KR")}평` : ""}
+              </div>
+            )}
+            {pick && (
+              <button
+                data-testid="sat-pick-ok"
+                disabled={busy}
+                onClick={() => {
+                  props.onSaveSpot(pick);
+                  setPicking(false);
+                  setPick(null);
+                }}
+                style={{ width: "100%", minHeight: 60, borderRadius: 18, border: "none", background: C.leaf, color: "#fff", fontSize: 20, fontWeight: 900, marginTop: 8 }}
+              >
+                노란 선 안이 내 밭 맞아요
+              </button>
+            )}
+            <div style={{ display: "flex", gap: 14, marginTop: 8 }}>
+              <button onClick={standHere} disabled={locating} style={{ border: "none", background: "transparent", color: C.water, fontWeight: 800, fontSize: 15, padding: 0, textDecoration: "underline" }}>
+                {locating ? "위치 찾는 중…" : "지금 내 위치로 지도 옮기기"}
+              </button>
+              {spot && (
+                <button onClick={() => { setPicking(false); setPick(null); }} style={{ border: "none", background: "transparent", color: C.sub, fontWeight: 800, fontSize: 15, padding: 0, textDecoration: "underline" }}>
+                  그만두기
+                </button>
+              )}
+            </div>
+            {msg && <div style={{ marginTop: 6, color: C.alert, fontWeight: 800 }}>{msg}</div>}
+          </>
+        )}
+      </div>
+    );
+  }
 
   if (!spot) {
     return (
@@ -219,7 +347,14 @@ export function SatelliteCard(props: {
             <>
               {data.image && (
                 <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-                  <Pic img={data.image} kind="rgb" label="실제 사진" />
+                  {mapOn ? (
+                    <figure style={{ margin: 0, flex: 1, minWidth: 0 }}>
+                      <FieldMap lat={spot.lat} lon={spot.lon} zoom={18} height={150} ring={spot.ring} />
+                      <figcaption style={{ textAlign: "center", fontSize: 15, fontWeight: 800, marginTop: 4 }}>내 밭 항공사진</figcaption>
+                    </figure>
+                  ) : (
+                    <Pic img={data.image} kind="rgb" label="실제 사진" />
+                  )}
                   <Pic img={data.image} kind="ndvi" label="작물 건강 지도" />
                 </div>
               )}
@@ -250,16 +385,17 @@ export function SatelliteCard(props: {
               )}
               <Trend series={data.series} />
               <div style={{ fontSize: 13, color: C.sub, marginTop: 8, fontWeight: 600 }}>
-                자료: {data.source}. 한 칸이 10m라 작은 밭은 몇 칸으로만 보입니다. 동그라미는 등록한 평수로 그린 대략의 밭입니다.
+                자료: {data.source}. 한 칸이 10m라 작은 밭은 몇 칸으로만 보입니다. {spot.ring ? "흰 선은 지번 경계입니다." : "동그라미는 등록한 평수로 그린 대략의 밭입니다."}
               </div>
             </>
           )}
+          {spot.addr && <div style={{ fontSize: 14, color: C.sub, fontWeight: 700, marginTop: 6 }}>{spot.addr}</div>}
           <button
-            onClick={standHere}
+            onClick={() => (mapOn ? setPicking(true) : standHere())}
             disabled={locating}
             style={{ border: "none", background: "transparent", color: C.water, fontWeight: 800, fontSize: 15, marginTop: 8, padding: 0, textDecoration: "underline" }}
           >
-            {locating ? "위치 찾는 중…" : "밭 자리 다시 잡기 (밭에 서서 누르기)"}
+            {mapOn ? "밭 자리 다시 고르기 (지도에서)" : locating ? "위치 찾는 중…" : "밭 자리 다시 잡기 (밭에 서서 누르기)"}
           </button>
           {msg && <div style={{ marginTop: 6, color: C.alert, fontWeight: 800 }}>{msg}</div>}
         </>

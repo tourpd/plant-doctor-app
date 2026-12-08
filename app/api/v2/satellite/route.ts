@@ -18,13 +18,19 @@ export async function GET(req: Request) {
   if (!(lat >= 32 && lat <= 39.5 && lon >= 124 && lon <= 132)) {
     return NextResponse.json({ ok: false, error: "밭 위치가 올바르지 않습니다." }, { status: 400 });
   }
-  const key = `${lat.toFixed(4)},${lon.toFixed(4)},${area > 0 ? Math.round(area) : 0}`;
+  // 지번 경계: "경도,위도;경도,위도;…"
+  const ring = (url.searchParams.get("ring") ?? "")
+    .split(";")
+    .map((p) => p.split(",").map(Number))
+    .filter((p) => p.length === 2 && p[0] >= 124 && p[0] <= 132 && p[1] >= 32 && p[1] <= 39.5)
+    .slice(0, 200);
+  const key = `${lat.toFixed(4)},${lon.toFixed(4)},${area > 0 ? Math.round(area) : 0},${url.searchParams.get("ring") ?? ""}`;
   const hit = memo.get(key);
   const headers = { "cache-control": "public, s-maxage=21600, stale-while-revalidate=86400" };
   if (hit && Date.now() - hit.at < KEEP_MS) return NextResponse.json(hit.body, { headers });
 
   try {
-    const body = await fieldSatellite(lat, lon, area > 0 ? area : undefined);
+    const body = await fieldSatellite(lat, lon, area > 0 ? area : undefined, ring.length >= 3 ? ring : undefined);
     memo.set(key, { at: Date.now(), body });
     return NextResponse.json(body, { headers });
   } catch (e) {

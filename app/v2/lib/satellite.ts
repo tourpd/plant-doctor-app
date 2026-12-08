@@ -23,6 +23,8 @@ export type SatImage = {
   cx: number; // 밭 중심 칸 위치 (x)
   cy: number;
   rPx: number; // 밭 반지름 (칸)
+  inside: number[]; // 칸이 밭 안이면 1
+  ring?: number[][]; // 지번 경계선 (칸 좌표)
 };
 
 export type SatResult = {
@@ -120,10 +122,41 @@ const VISIBLE = new Set([4, 5, 6]);
 type Scene = { point: SatPoint; image?: SatImage };
 
 /** 사진 한 장에서 내 밭 부분만 읽는다 */
-async function readScene(item: Item, lat: number, lon: number, radius: number, wantImage: boolean): Promise<Scene | null> {
+async function readScene(
+  item: Item,
+  lat: number,
+  lon: number,
+  radius: number,
+  wantImage: boolean,
+  ringLL?: number[][]
+): Promise<Scene | null> {
   const epsg = item.properties["proj:epsg"];
   if (!epsg || epsg < 32601 || epsg > 32660) return null;
-  const { e, n } = toUtm(lat, lon, epsg - 32600);
+  const zone = epsg - 32600;
+  let { e, n } = toUtm(lat, lon, zone);
+  // 지번 경계가 있으면 그 모양대로 계산한다. 너무 작은 필지(약 450평 아래)는 칸이 모자라 같은 넓이의 동그라미로 본다
+  let ringU: { e: number; n: number }[] | null = null;
+  let useRing = false;
+  if (ringLL && ringLL.length >= 3) {
+    ringU = ringLL.map(([lo, la]) => toUtm(la, lo, zone));
+    e = ringU.reduce((s, p) => s + p.e, 0) / ringU.length;
+    n = ringU.reduce((s, p) => s + p.n, 0) / ringU.length;
+    let a2 = 0;
+    for (let i = 0, j = ringU.length - 1; i < ringU.length; j = i++) a2 += ringU[j].e * ringU[i].n - ringU[i].e * ringU[j].n;
+    const areaM2 = Math.abs(a2) / 2;
+    useRing = areaM2 >= 1500;
+    radius = useRing ? Math.max(10, ...ringU.map((p) => Math.hypot(p.e - e, p.n - n))) : Math.max(15, Math.sqrt(areaM2 / Math.PI));
+  }
+  const pip = (x: number, y: number) => {
+    let hit = false;
+    const r = ringU!;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      if (r[i].n > y !== r[j].n > y && x < ((r[j].e - r[i].e) * (y - r[i].n)) / (r[j].n - r[i].n) + r[i].e) hit = !hit;
+    }
+    return hit;
+  };
+  const inside = (ce: number, cn: number, pad: number) =>
+    useRing ? pip(ce, cn) : (ce - e) ** 2 + (cn - n) ** 2 <= (radius + pad) ** 2;
   const red = item.assets.red, nir = item.assets.nir, scl = item.assets.scl;
   const done = item.properties["earthsearch:boa_offset_applied"] === true;
   const tR = red?.["proj:transform"], tS = scl?.["proj:transform"];
@@ -137,7 +170,7 @@ async function readScene(item: Item, lat: number, lon: number, radius: number, w
   for (let y = sWin.y0; y < sWin.y1; y++) {
     for (let x = sWin.x0; x < sWin.x1; x++) {
       const ce = tS[2] + (x + 0.5) * tS[0], cn = tS[5] + (y + 0.5) * tS[4];
-      if ((ce - e) ** 2 + (cn - n) ** 2 > (radius + tS[0] / 2) ** 2) continue;
+      if (!inside(ce, cn, tS[0] / 2)) continue;
       inField++;
       if (VISIBLE.has(sclArr[(y - sWin.y0) * sW + (x - sWin.x0)])) seen++;
     }
@@ -162,6 +195,7 @@ async function readScene(item: Item, lat: number, lon: number, radius: number, w
   const swW = sWide.x1 - sWide.x0;
 
   const ndviGrid: (number | null)[] = new Array(w * h).fill(null);
+  const insideGrid: number[] = new Array(w * h).fill(0);
   const rgb: number[] = wantImage ? new Array(w * h * 3).fill(0) : [];
   let sum = 0, cnt = 0;
   for (let y = 0; y < h; y++) {
@@ -172,9 +206,11 @@ async function readScene(item: Item, lat: number, lon: number, radius: number, w
       const visible = sx >= 0 && sy >= 0 && sx < swW && VISIBLE.has(SCLw[sy * swW + sx]);
       const r = refl(red, R[i], done), ni = refl(nir, NIR[i], done);
       const v = r + ni > 0.01 ? (ni - r) / (ni + r) : null;
+      const inF = inside(ce, cn, tR[0] / 2);
+      if (inF) insideGrid[i] = 1;
       if (visible && v !== null) {
         ndviGrid[i] = Math.round(v * 100) / 100;
-        if ((ce - e) ** 2 + (cn - n) ** 2 <= (radius + tR[0] / 2) ** 2) {
+        if (inF) {
           sum += v;
           cnt++;
         }
@@ -194,11 +230,18 @@ async function readScene(item: Item, lat: number, lon: number, radius: number, w
   if (!wantImage) return { point };
   const cx = (e - (tR[2] + win.x0 * tR[0])) / tR[0];
   const cy = (n - (tR[5] + win.y0 * tR[4])) / tR[4];
-  return { point, image: { date, w, h, px: tR[0], rgb, ndvi: ndviGrid, cx, cy, rPx: radius / tR[0] } };
+  const ring = ringU?.map((p) => [(p.e - (tR[2] + win.x0 * tR[0])) / tR[0], (p.n - (tR[5] + win.y0 * tR[4])) / tR[4]]);
+  return { point, image: { date, w, h, px: tR[0], rgb, ndvi: ndviGrid, cx, cy, rPx: radius / tR[0], inside: insideGrid, ring } };
 }
 
 /** 지난 며칠 동안 내 밭 위성 기록 */
-export async function fieldSatellite(lat: number, lon: number, areaPyeong?: number, days = 120): Promise<SatResult> {
+export async function fieldSatellite(
+  lat: number,
+  lon: number,
+  areaPyeong?: number,
+  ring?: number[][],
+  days = 120
+): Promise<SatResult> {
   const radius = fieldRadius(areaPyeong);
   const end = new Date();
   const start = new Date(end.getTime() - days * 86400e3);
@@ -238,7 +281,7 @@ export async function fieldSatellite(lat: number, lon: number, areaPyeong?: numb
       batch.map(async (d) => {
         for (const it of byDate.get(d)!) {
           try {
-            const sc = await readScene(it, lat, lon, radius, false);
+            const sc = await readScene(it, lat, lon, radius, false, ring);
             if (sc) return sc;
           } catch {
             /* 가장자리 밖이면 같은 날 다른 장으로 */
@@ -257,7 +300,7 @@ export async function fieldSatellite(lat: number, lon: number, areaPyeong?: numb
   if (latest) {
     for (const it of byDate.get(latest.date) ?? []) {
       try {
-        const sc = await readScene(it, lat, lon, radius, true);
+        const sc = await readScene(it, lat, lon, radius, true, ring);
         if (sc?.image) {
           image = sc.image;
           break;

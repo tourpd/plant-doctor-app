@@ -29,7 +29,8 @@ export function weakSpot(img: SatImage): { share: number; side: string } | null 
     for (let x = 0; x < img.w; x++) {
       const v = img.ndvi[y * img.w + x];
       if (v === null) continue;
-      if ((x + 0.5 - img.cx) ** 2 + (y + 0.5 - img.cy) ** 2 <= img.rPx ** 2) inside.push({ x, y, v });
+      const inF = img.inside ? img.inside[y * img.w + x] === 1 : (x + 0.5 - img.cx) ** 2 + (y + 0.5 - img.cy) ** 2 <= img.rPx ** 2;
+      if (inF) inside.push({ x, y, v });
     }
   }
   if (inside.length < 6) return null;
