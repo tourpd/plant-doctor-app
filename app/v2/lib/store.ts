@@ -48,7 +48,7 @@ export type Field = {
 };
 
 /** 밭 자리. ring 은 지번 경계선([경도, 위도] 목록), addr 는 지번 주소 */
-export type FieldSpot = { lat: number; lon: number; ring?: number[][]; addr?: string };
+export type FieldSpot = { lat: number; lon: number; ring?: number[][]; addr?: string; jimok?: string };
 
 /** 약 치는 도구. 드론은 희석배수·살포량 체계가 달라 따로 다룬다 */
 export type Sprayer = "등짐" | "동력" | "드론" | "분무기";

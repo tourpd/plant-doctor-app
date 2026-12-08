@@ -3,7 +3,7 @@
 // 항공사진 지도 — 손가락으로 끌어 옮기고, 눌러서 내 밭을 고른다 (지도 라이브러리 없이 타일만 깐다)
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
-import { vwTile } from "../lib/vworldClient";
+import { hasDirect, vwBaseTile, vwCadastral, vwTile } from "../lib/vworldClient";
 
 const T = 256;
 const lon2x = (lon: number, z: number) => ((lon + 180) / 360) * 2 ** z * T;
@@ -36,6 +36,9 @@ export function FieldMap(props: {
     return 12;
   });
   // 두 손가락 벌리기·오므리기
+  // 사진(항공사진) ↔ 지도(길·마을 이름). 지적도 선은 둘 다 위에 겹친다
+  const [base, setBase] = useState<"photo" | "map">("photo");
+  const lines = hasDirect() && z >= 16;
   const pts = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef(0);
   const [c, setC] = useState({ lat: props.lat, lon: props.lon });
@@ -119,8 +122,8 @@ export function FieldMap(props: {
         {tiles.map((t) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            key={t.key}
-            src={vwTile(z, t.x, t.y)}
+            key={`${base}/${t.key}`}
+            src={base === "map" ? vwBaseTile(z, t.x, t.y) : vwTile(z, t.x, t.y)}
             alt=""
             draggable={false}
             onError={(e) => {
@@ -134,9 +137,24 @@ export function FieldMap(props: {
                 im.src = base.includes("?") ? `${base}&r=${n + 1}` : `${base}?r=${n + 1}`;
               }, 600 * (n + 1));
             }}
-            style={{ position: "absolute", left: t.px, top: t.py, width: T, height: T, pointerEvents: "none" }}
+            style={{ position: "absolute", left: t.px, top: t.py, width: T, height: T, maxWidth: "none", pointerEvents: "none" }}
           />
         ))}
+        {lines &&
+          tiles.map((t) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={`c/${t.key}`}
+              src={vwCadastral(z, t.x, t.y)}
+              alt=""
+              draggable={false}
+              style={{ position: "absolute", left: t.px, top: t.py, width: T, height: T, maxWidth: "none", pointerEvents: "none", filter: base === "photo" ? "brightness(3) drop-shadow(0 0 1px #000)" : undefined }}
+            />
+          ))}
+        {!ringPts && !props.onPick && (
+          // 경계가 없는 밭은 저장한 자리에 동그라미
+          <div aria-hidden="true" style={{ position: "absolute", left: lon2x(props.lon, z) - left - 13, top: lat2y(props.lat, z) - top - 13, width: 26, height: 26, borderRadius: 13, border: "4px solid #ffeb3b", boxShadow: "0 0 4px #000", pointerEvents: "none" }} />
+        )}
         {ringPts && (
           <svg width={w} height={h} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
             <polygon points={ringPts} fill="rgba(255,235,59,.18)" stroke="#ffeb3b" strokeWidth={3} />
@@ -149,7 +167,19 @@ export function FieldMap(props: {
           <button aria-label="작게" style={zoomBtn} onClick={() => setZ((v) => Math.max(8, v - 1))}>－</button>
         </div>
       )}
-      <div style={{ position: "absolute", left: 6, bottom: 4, fontSize: 11, color: "#fff", textShadow: "0 0 3px #000" }}>항공사진: 국토교통부 브이월드</div>
+      {hasDirect() && (
+        <button
+          data-testid="map-base"
+          onClick={() => setBase((b) => (b === "photo" ? "map" : "photo"))}
+          style={{ position: "absolute", left: 8, top: 8, minHeight: 44, padding: "0 14px", borderRadius: 12, border: "none", background: "#fff", fontSize: 16, fontWeight: 900, boxShadow: "0 1px 4px rgba(0,0,0,.35)" }}
+        >
+          {base === "photo" ? "🗺 지도로 보기" : "📷 사진으로 보기"}
+        </button>
+      )}
+      {hasDirect() && z < 16 && (
+        <div style={{ position: "absolute", left: 8, right: 8, bottom: 22, textAlign: "center", fontSize: 14, fontWeight: 800, color: "#fff", textShadow: "0 0 4px #000" }}>＋를 눌러 크게 하면 밭 경계선이 보여요</div>
+      )}
+      <div style={{ position: "absolute", left: 6, bottom: 4, fontSize: 11, color: "#fff", textShadow: "0 0 3px #000" }}>{base === "photo" ? "항공사진" : "지도"}·지적도: 국토교통부 브이월드</div>
     </div>
   );
 }

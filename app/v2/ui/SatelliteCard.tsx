@@ -152,12 +152,12 @@ export function SatelliteCard(props: {
       else {
         setMapAt({ lat: d.lat, lon: d.lon });
         if (d.parcel) {
-          setPick({ lat: d.parcel.lat, lon: d.parcel.lon, ring: d.parcel.ring, addr: d.parcel.addr });
+          setPick({ lat: d.parcel.lat, lon: d.parcel.lon, ring: d.parcel.ring, addr: d.parcel.addr, jimok: d.parcel.jimok });
           setPickArea(d.parcel.areaM2);
         } else {
           setPick({ lat: d.lat, lon: d.lon });
           setPickArea(0);
-          setMsg("이 자리의 지번 경계를 찾지 못했습니다. 찍은 자리로 저장할 수 있어요.");
+          setMsg("이 자리의 지번 경계를 찾지 못했습니다. 지도에서 밭을 한 번 더 눌러 보세요.");
         }
       }
     } catch {
@@ -247,7 +247,7 @@ export function SatelliteCard(props: {
         {head}
         {open && (
           <>
-            <div style={{ marginTop: 10, fontWeight: 800 }}>지도를 끌어서 옮기고, <b>내 밭을 손가락으로 눌러</b> 주세요.</div>
+            <div style={{ marginTop: 10, fontWeight: 800 }}>지도를 끌어서 옮기고, <b>내 밭을 손가락으로 눌러</b> 주세요. 가는 선이 밭 경계(지적도)입니다.</div>
             <form
               style={{ display: "flex", gap: 8, marginTop: 8 }}
               onSubmit={(e) => {
@@ -282,6 +282,7 @@ export function SatelliteCard(props: {
             {pick && !busy && (
               <div style={{ marginTop: 8, fontWeight: 800 }} data-testid="sat-pick">
                 {pick.addr || "찍은 자리"}
+                {pick.jimok ? ` · ${pick.jimok}` : ""}
                 {pickArea > 0 ? ` · 약 ${Math.round(pickArea / 3.3058).toLocaleString("ko-KR")}평` : ""}
               </div>
             )}
@@ -296,7 +297,7 @@ export function SatelliteCard(props: {
                 }}
                 style={{ width: "100%", minHeight: 60, borderRadius: 18, border: "none", background: C.leaf, color: "#fff", fontSize: 20, fontWeight: 900, marginTop: 8 }}
               >
-                노란 선 안이 내 밭 맞아요
+                {pick.ring ? "노란 선 안이 내 밭 맞아요" : "경계선 없이 찍은 자리로 저장"}
               </button>
             )}
             <div style={{ display: "flex", gap: 14, marginTop: 8 }}>
@@ -409,7 +410,7 @@ export function SatelliteCard(props: {
               </div>
             </>
           )}
-          {spot.addr && <div style={{ fontSize: 14, color: C.sub, fontWeight: 700, marginTop: 6 }}>{spot.addr}</div>}
+          {spot.addr && <div style={{ fontSize: 14, color: C.sub, fontWeight: 700, marginTop: 6 }}>{spot.addr}{spot.jimok ? ` · ${spot.jimok}` : ""}</div>}
           <button
             onClick={() => (mapOn ? setPicking(true) : standHere())}
             disabled={locating}

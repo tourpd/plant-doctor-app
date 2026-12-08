@@ -15,6 +15,20 @@ export function hasDirect() {
 export function vwTile(z: number, x: number, y: number): string {
   return KEY ? `https://api.vworld.kr/req/wmts/1.0.0/${KEY}/Satellite/${z}/${y}/${x}.jpeg` : `/api/v2/vworld/tile?z=${z}&x=${x}&y=${y}`;
 }
+/** 일반 지도(길·마을 이름이 나오는 지도) 타일. 공개 열쇠가 있을 때만 */
+export function vwBaseTile(z: number, x: number, y: number): string {
+  return `https://api.vworld.kr/req/wmts/1.0.0/${KEY}/Base/${z}/${y}/${x}.png`;
+}
+/** 지적도(필지 경계선) 한 조각 — 타일과 같은 자리에 겹쳐 놓는 투명 그림 */
+export function vwCadastral(z: number, x: number, y: number): string {
+  const W = 2 * Math.PI * 6378137, n = 2 ** z;
+  const minx = (x / n) * W - W / 2, maxx = ((x + 1) / n) * W - W / 2, maxy = W / 2 - (y / n) * W, miny = W / 2 - ((y + 1) / n) * W;
+  const q = new URLSearchParams({
+    SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", LAYERS: "lp_pa_cbnd_bubun", STYLES: "lp_pa_cbnd_bubun_line", CRS: "EPSG:3857",
+    BBOX: `${minx},${miny},${maxx},${maxy}`, WIDTH: "256", HEIGHT: "256", FORMAT: "image/png", TRANSPARENT: "true", KEY, DOMAIN,
+  });
+  return `https://api.vworld.kr/req/wms?${q.toString()}`;
+}
 
 // 브이월드 API는 다른 사이트의 fetch를 막아 두어(CORS) script 방식(JSONP)으로 받는다
 function jsonp(url: string, ms = 10000): Promise<unknown> {
@@ -65,6 +79,14 @@ export async function lookupDirect(q: { lat: number; lon: number } | { text: str
     lat = q.lat;
     lon = q.lon;
   }
-  const d = await jsonp(`https://api.vworld.kr/req/data?${qs({ service: "data", request: "GetFeature", data: "LP_PA_CBND_BUBUN", geometry: "true", size: "1", geomFilter: `POINT(${lon} ${lat})` })}`);
-  return { ok: true, lat, lon, parcel: parseParcel(d) };
+  const at = async (lo: number, la: number) =>
+    parseParcel(await jsonp(`https://api.vworld.kr/req/data?${qs({ service: "data", request: "GetFeature", data: "LP_PA_CBND_BUBUN", geometry: "true", size: "1", geomFilter: `POINT(${lo} ${la})` })}`));
+  let parcel = await at(lon, lat);
+  // 못 찾으면 한 번 더, 그래도 없으면 5m쯤 옆 네 군데를 본다 (경계선 바로 위를 찍은 경우)
+  if (!parcel) parcel = await at(lon, lat).catch(() => null);
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (parcel) break;
+    parcel = await at(lon + dx * 0.00006, lat + dy * 0.00005).catch(() => null);
+  }
+  return { ok: true, lat, lon, parcel };
 }
