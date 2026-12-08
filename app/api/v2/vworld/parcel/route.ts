@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   if (u.searchParams.get("diag")) {
     // 열쇠 값은 내보내지 않고, 브이월드가 뭐라고 답하는지만 본다
     const k = VWORLD_KEY;
-    const shape = { len: k.length, dash: (k.match(/-/g) ?? []).length, trimmed: k === k.trim(), head: k.slice(0, 3) };
+    const shape = { len: k.length, dash: (k.match(/-/g) ?? []).length };
     const out: Record<string, unknown> = { shape, region: process.env.VERCEL_REGION ?? "" };
     try {
       const r = await fetch(`https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=1&page=1&type=address&category=parcel&format=json&query=${encodeURIComponent("홍성군 홍성읍 오관리 1")}&key=${encodeURIComponent(k)}&domain=${encodeURIComponent(process.env.VWORLD_DOMAIN ?? "https://plant-doctor-app.vercel.app")}`, { cache: "no-store" });

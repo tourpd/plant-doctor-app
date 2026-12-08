@@ -1,6 +1,6 @@
 // 국토교통부 브이월드(공간정보 오픈플랫폼) — 항공사진과 지번(필지) 경계. 서버에서만 쓴다.
 // 열쇠: VWORLD_KEY, 열쇠에 등록한 주소: VWORLD_DOMAIN (없으면 정식 주소)
-export const VWORLD_KEY = process.env.VWORLD_KEY ?? "";
+export const VWORLD_KEY = (process.env.VWORLD_KEY ?? "").trim();
 export const VWORLD_DOMAIN = process.env.VWORLD_DOMAIN ?? "https://plant-doctor-app.vercel.app";
 
 export type Parcel = { lat: number; lon: number; ring: number[][]; addr: string; areaM2: number };
