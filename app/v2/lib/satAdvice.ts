@@ -16,6 +16,12 @@ function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / 86400e3);
 }
 
+/** 10월 중순~2월: 식생지수가 계절 때문에 저절로 내려가는 때 */
+export function isColdSeason(ymd: string): boolean {
+  const m = Number(ymd.slice(5, 7)), d = Number(ymd.slice(8, 10));
+  return m >= 11 || m <= 2 || (m === 10 && d >= 15);
+}
+
 /** 밭 안에서 유난히 약한 곳이 어느 쪽인지 */
 export function weakSpot(img: SatImage): { share: number; side: string } | null {
   const inside: { x: number; y: number; v: number }[] = [];
@@ -83,6 +89,14 @@ export function satAdvice(series: SatPoint[], image: SatImage | null, type: stri
         title: "밭이 맨땅에 가깝게 보여요",
         body: "수확 뒤·겨울·심기 전이라면 정상입니다. 작물이 자라는 중인데 이렇다면 밭에 가 보세요.",
         askPhoto: false,
+      });
+    } else if (diff <= -0.1 && rel <= -0.2 && isColdSeason(last.date)) {
+      // 늦가을~겨울에는 낙엽·추위로 저절로 줄어든다. 병으로 몰아 겁주지 않는다
+      out.push({
+        level: "watch",
+        title: `${gap}일 사이 작물 활력이 ${Math.round(-rel * 100)}% 줄었어요`,
+        body: "늦가을·겨울에는 추위와 낙엽으로 저절로 줄어드는 때입니다. 수확·밭갈이를 했다면 정상이고, 월동 작물(마늘·양파·보리)이 눈에 띄게 누렇다면 가까이 찍어 진단받으세요.",
+        askPhoto: true,
       });
     } else if (diff <= -0.1 && rel <= -0.2) {
       out.push({
