@@ -40,7 +40,12 @@ type Asset = {
 };
 type Item = {
   id: string;
-  properties: { datetime: string; "proj:epsg"?: number; "eo:cloud_cover"?: number };
+  properties: {
+    datetime: string;
+    "proj:epsg"?: number;
+    "eo:cloud_cover"?: number;
+    "earthsearch:boa_offset_applied"?: boolean;
+  };
   assets: Record<string, Asset>;
 };
 
@@ -103,9 +108,10 @@ async function readWindow(href: string, win: Win): Promise<ArrayLike<number>> {
   return (r as unknown as ArrayLike<number>[])[0];
 }
 
-function refl(asset: Asset, dn: number): number {
+/** 칸 값 → 반사율. Earth Search가 이미 -1000 보정을 해 둔 사진(boa_offset_applied)은 보정을 또 빼면 안 된다 */
+function refl(asset: Asset, dn: number, offsetDone: boolean): number {
   const b = asset["raster:bands"]?.[0];
-  return dn * (b?.scale ?? 0.0001) + (b?.offset ?? 0);
+  return dn * (b?.scale ?? 0.0001) + (offsetDone ? 0 : b?.offset ?? 0);
 }
 
 // 구름·그림자·눈 등 땅이 안 보이는 칸 (SCL 분류값). 4=식물 5=맨땅 6=물 은 보이는 칸
@@ -119,6 +125,7 @@ async function readScene(item: Item, lat: number, lon: number, radius: number, w
   if (!epsg || epsg < 32601 || epsg > 32660) return null;
   const { e, n } = toUtm(lat, lon, epsg - 32600);
   const red = item.assets.red, nir = item.assets.nir, scl = item.assets.scl;
+  const done = item.properties["earthsearch:boa_offset_applied"] === true;
   const tR = red?.["proj:transform"], tS = scl?.["proj:transform"];
   if (!red || !nir || !scl || !tR || !tS) return null;
 
@@ -163,7 +170,7 @@ async function readScene(item: Item, lat: number, lon: number, radius: number, w
       const ce = tR[2] + (win.x0 + x + 0.5) * tR[0], cn = tR[5] + (win.y0 + y + 0.5) * tR[4];
       const sx = Math.floor((ce - tS[2]) / tS[0]) - sWide.x0, sy = Math.floor((cn - tS[5]) / tS[4]) - sWide.y0;
       const visible = sx >= 0 && sy >= 0 && sx < swW && VISIBLE.has(SCLw[sy * swW + sx]);
-      const r = refl(red, R[i]), ni = refl(nir, NIR[i]);
+      const r = refl(red, R[i], done), ni = refl(nir, NIR[i], done);
       const v = r + ni > 0.01 ? (ni - r) / (ni + r) : null;
       if (visible && v !== null) {
         ndviGrid[i] = Math.round(v * 100) / 100;
@@ -174,7 +181,7 @@ async function readScene(item: Item, lat: number, lon: number, radius: number, w
       }
       if (wantImage && G && B) {
         const tone = (dn: number, a: Asset) => {
-          const s = Math.max(0, Math.min(1, refl(a, dn) / 0.3));
+          const s = Math.max(0, Math.min(1, refl(a, dn, done) / 0.3));
           return Math.round(Math.pow(s, 0.8) * 255);
         };
         rgb[i * 3] = tone(R[i], red);
