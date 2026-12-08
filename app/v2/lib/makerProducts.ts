@@ -549,8 +549,17 @@ export function findMakerForTarget(crop: string, target: string): OfficialProduc
   const t = coreTarget(target);
   if (t.length < 2 || !crop.trim()) return [];
   const out: OfficialProduct[] = [];
+  // 대표님 지시(2026-12-08): 진딧물에는 싹쓰리충, 유기농은 싹쓰리충 골드를 먼저 권한다
+  if (t.includes("진딧물")) {
+    for (const name of ["싹쓰리충", "싹쓰리충 골드"]) {
+      const p = findMakerProducts(name, crop).find((x) => x.product_name === name);
+      if (p) out.push({ ...p, my_use_index: Math.max(0, matchUseIndex(p.uses, crop)) });
+    }
+  }
   for (const e of ENTRIES) {
     if (!e.rows) continue;
+    // 대표님 지시(2026-12-08): 진자비골드는 처방 추천에서 뺀다 (이름으로 찾으면 사용법은 그대로 나온다)
+    if (e.name === "진자비골드") continue;
     const hit = e.rows.some((r) => {
       const rt = coreTarget(r.target);
       if (rt.length < 2 || rt === "해충" || rt === "병해") return false;
