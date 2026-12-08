@@ -43,7 +43,7 @@ export function AccountCard(props: { fields: Field[]; onFields: (fields: Field[]
     }
     const ok = await savePush(sub);
     setPushOn(ok);
-    return ok ? "알림을 켰습니다. 밭에 이상이 보이면 먼저 알려 드릴게요." : "알림 주소를 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.";
+    return ok ? "알림을 켰습니다. 농사에 필요한 소식을 알려 드릴게요." : "알림 주소를 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.";
   }
 
   async function submit() {
@@ -95,7 +95,7 @@ export function AccountCard(props: { fields: Field[]; onFields: (fields: Field[]
         <div style={{ marginTop: 6, fontSize: 15, color: C.sub }}>휴대폰을 바꿔도 전화번호와 숫자 4자리로 들어오면 밭이 그대로 나옵니다.</div>
         {!pushOn && (
           <button style={{ ...big, marginTop: 10, background: C.water }} disabled={busy} onClick={async () => { setBusy(true); setMsg(await turnOnPush()); setBusy(false); }}>
-            🔔 밭에 이상 있으면 알림 받기
+            🔔 농사 알림 받기
           </button>
         )}
         {msg && <div style={{ marginTop: 8, fontWeight: 800, color: C.leaf }}>{msg}</div>}
@@ -128,8 +128,8 @@ export function AccountCard(props: { fields: Field[]; onFields: (fields: Field[]
   if (mode === "closed") {
     return (
       <div style={card} data-testid="acc-card">
-        <div style={{ fontWeight: 900, fontSize: 20 }}>내 밭, 우리가 지켜봐 드릴게요</div>
-        <div style={{ color: C.sub, fontWeight: 600, marginTop: 2 }}>이름과 전화번호를 한 번만 적으면, 위성으로 밭을 지켜보다가 이상이 있으면 먼저 알려 드립니다. 휴대폰을 바꿔도 밭이 그대로 나와요.</div>
+        <div style={{ fontWeight: 900, fontSize: 20 }}>내 밭 맡겨 두기</div>
+        <div style={{ color: C.sub, fontWeight: 600, marginTop: 2 }}>이름과 전화번호를 한 번만 적으면, 휴대폰을 바꿔도 내 밭이 그대로 나옵니다. 다시 적을 필요가 없어요.</div>
         <button style={{ ...big, marginTop: 10 }} data-testid="acc-open" onClick={() => setMode("signup")}>이름·전화번호 적기</button>
         <div style={{ marginTop: 8 }}>
           <button style={link} onClick={() => setMode("login")}>전에 가입했어요</button>
@@ -159,7 +159,7 @@ export function AccountCard(props: { fields: Field[]; onFields: (fields: Field[]
             <span>
               [필수] 개인정보 수집·이용에 동의합니다.
               <span style={{ display: "block", fontWeight: 500, fontSize: 14, color: C.sub, marginTop: 2 }}>
-                모으는 것: 이름, 휴대폰 번호, 밭 위치(지번)·작물·면적, 알림 주소 · 쓰는 곳: 밭 정보 보관, 위성으로 밭 상태 확인과 알림, 영농 상담 연락 · 보관: 탈퇴할 때까지. 동의하지 않아도 가입 없이 앱을 쓸 수 있습니다.{" "}
+                모으는 것: 이름, 휴대폰 번호, 밭 위치(지번)·작물·면적, 알림 주소 · 쓰는 곳: 밭 정보 보관, 밭 위치에 맞는 농사 정보 알림, 영농 상담 연락 · 보관: 탈퇴할 때까지. 동의하지 않아도 가입 없이 앱을 쓸 수 있습니다.{" "}
                 <a href="/v2/privacy" style={{ color: C.water }}>자세히 보기</a>
               </span>
             </span>

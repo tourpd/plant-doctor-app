@@ -11,6 +11,8 @@ export async function GET(req: Request) {
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
+  // 위성 판정이 검증될 때까지 자동 감시·알림은 꺼 둔다 (대표님 지시 2026-12-08). WATCH_ON=1 일 때만 돈다
+  if (process.env.WATCH_ON !== "1") return NextResponse.json({ ok: true, off: true });
   if (!farmersReady()) return NextResponse.json({ ok: false, code: "no-store" });
   return NextResponse.json({ ok: true, ...(await runWatch(240000)) });
 }

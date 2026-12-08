@@ -106,6 +106,10 @@ function Trend({ series }: { series: SatPoint[] }) {
   );
 }
 
+// 위성 활력 판정은 실제 밭과 맞춰 본 적이 없어 껐다 (대표님 지시 2026-12-08). 밭 위치·지번·경계만 남긴다.
+// 검증을 마치면 true 로 되돌린다.
+const SAT_ON = false;
+
 export function SatelliteCard(props: {
   field: Field;
   onSaveSpot: (spot: FieldSpot | null) => void;
@@ -175,7 +179,7 @@ export function SatelliteCard(props: {
     return q.toString();
   })();
   useEffect(() => {
-    if (!query) return;
+    if (!query || !SAT_ON) return;
     let alive = true;
     fetch(`/api/v2/satellite?${query}`)
       .then((r) => r.json())
@@ -189,7 +193,7 @@ export function SatelliteCard(props: {
   }, [query]);
   // 밭 자리가 바뀌면 예전 결과는 버리고 '가져오는 중'을 보여 준다
   const data = got && got.key === query ? got.data : null;
-  const loading = !!query && !data;
+  const loading = SAT_ON && !!query && !data;
 
   function standHere() {
     if (!navigator.geolocation) {
@@ -221,12 +225,18 @@ export function SatelliteCard(props: {
       style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", border: "none", background: "transparent", padding: 0, textAlign: "left", color: C.ink }}
     >
       <div style={{ width: 56, height: 56, borderRadius: 18, background: C.waterSoft, color: C.water, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 30 }} aria-hidden="true">
-        🛰
+        {SAT_ON ? "🛰" : "📍"}
       </div>
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.2 }}>위성으로 본 내 밭</div>
+        <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.2 }}>{SAT_ON ? "위성으로 본 내 밭" : "내 밭 위치"}</div>
         <div style={{ fontSize: 15, color: C.sub, fontWeight: 700 }}>
-          {data?.image ? `${Number(data.image.date.slice(5, 7))}월 ${Number(data.image.date.slice(8, 10))}일 위성 사진` : "5일마다 위성이 밭을 찍어요"}
+          {!SAT_ON
+            ? spot?.addr
+              ? `${spot.addr}${spot.jimok ? ` · ${spot.jimok}` : ""}`
+              : "지번으로 내 밭을 등록해요"
+            : data?.image
+              ? `${Number(data.image.date.slice(5, 7))}월 ${Number(data.image.date.slice(8, 10))}일 위성 사진`
+              : "5일마다 위성이 밭을 찍어요"}
         </div>
       </div>
       <span style={{ fontSize: 22, color: C.sub }} aria-hidden="true">{open ? "▴" : "▾"}</span>
@@ -324,7 +334,8 @@ export function SatelliteCard(props: {
         {open && (
           <>
             <div style={{ marginTop: 10, fontWeight: 700 }}>
-              위성은 밭 자리를 정확히 알아야 볼 수 있어요. <b>밭에 서서</b> 아래 단추를 한 번 눌러 주세요.
+              {SAT_ON ? "위성은 밭 자리를 정확히 알아야 볼 수 있어요. " : "밭 자리를 등록해 두면 그 자리에 맞는 정보를 알려 드릴 수 있어요. "}
+              <b>밭에 서서</b> 아래 단추를 한 번 눌러 주세요.
             </div>
             <button
               data-testid="sat-here"
@@ -336,6 +347,37 @@ export function SatelliteCard(props: {
               {locating ? "위치 찾는 중…" : "지금 서 있는 곳이 내 밭"}
             </button>
             {msg && <div style={{ marginTop: 8, color: C.alert, fontWeight: 800 }}>{msg}</div>}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  if (!SAT_ON) {
+    // 위성 판정 없이: 내 밭 항공사진·지적도와 주소만
+    return (
+      <div style={card} data-testid="sat-card">
+        {head}
+        {open && (
+          <>
+            {mapOn && (
+              <div style={{ marginTop: 12 }}>
+                <FieldMap key={`v${spot.lat},${spot.lon}`} lat={spot.lat} lon={spot.lon} zoom={17} height={240} ring={spot.ring} />
+                <div style={{ textAlign: "center", fontSize: 15, fontWeight: 800, marginTop: 4 }}>
+                  {spot.ring ? "노란 선이 내 밭입니다" : "노란 동그라미가 저장한 자리입니다"} (끌어서 옮기고 ＋－로 확대)
+                </div>
+                <div style={{ fontSize: 13, color: C.sub, marginTop: 4, fontWeight: 600, textAlign: "center" }}>항공사진은 1~2년에 한 번 찍은 것이라 지금 모습과 다를 수 있습니다.</div>
+              </div>
+            )}
+            {!mapOn && <div style={{ marginTop: 10, fontWeight: 700 }}>밭 자리를 저장해 두었습니다.</div>}
+            <button
+              onClick={() => (mapOn ? setPicking(true) : standHere())}
+              disabled={locating}
+              style={{ border: "none", background: "transparent", color: C.water, fontWeight: 800, fontSize: 15, marginTop: 8, padding: 0, textDecoration: "underline" }}
+            >
+              {mapOn ? "밭 자리 다시 고르기 (지도에서)" : locating ? "위치 찾는 중…" : "밭 자리 다시 잡기 (밭에 서서 누르기)"}
+            </button>
+            {msg && <div style={{ marginTop: 6, color: C.alert, fontWeight: 800 }}>{msg}</div>}
           </>
         )}
       </div>
