@@ -360,17 +360,23 @@ export function SatelliteCard(props: {
           {data?.ok && (
             <>
               {data.image && (
-                <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-                  {mapOn ? (
-                    <figure style={{ margin: 0, flex: 1, minWidth: 0 }}>
-                      <FieldMap lat={spot.lat} lon={spot.lon} zoom={18} height={150} ring={spot.ring} />
-                      <figcaption style={{ textAlign: "center", fontSize: 15, fontWeight: 800, marginTop: 4 }}>내 밭 항공사진</figcaption>
+                mapOn ? (
+                  // 항공사진은 크게 한 줄로 — 끌어서 옮기고, 두 손가락이나 ＋－로 확대한다
+                  <div style={{ marginTop: 12 }}>
+                    <figure style={{ margin: 0 }}>
+                      <FieldMap key={`v${spot.lat},${spot.lon}`} lat={spot.lat} lon={spot.lon} zoom={17} height={240} ring={spot.ring} />
+                      <figcaption style={{ textAlign: "center", fontSize: 15, fontWeight: 800, marginTop: 4 }}>내 밭 항공사진 (끌어서 옮기고 ＋－로 확대)</figcaption>
                     </figure>
-                  ) : (
+                    <div style={{ maxWidth: 260, margin: "10px auto 0" }}>
+                      <Pic img={data.image} kind="ndvi" label="작물 건강 지도" />
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
                     <Pic img={data.image} kind="rgb" label="실제 사진" />
-                  )}
-                  <Pic img={data.image} kind="ndvi" label="작물 건강 지도" />
-                </div>
+                    <Pic img={data.image} kind="ndvi" label="작물 건강 지도" />
+                  </div>
+                )
               )}
               {data.image && (
                 <div style={{ display: "flex", justifyContent: "center", gap: 12, fontSize: 14, fontWeight: 800, color: C.sub, marginTop: 4 }} aria-hidden="true">
