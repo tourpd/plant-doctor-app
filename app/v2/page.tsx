@@ -1271,7 +1271,7 @@ export default function PhotoDoctorV2() {
 
           {weatherCard}
 
-          {cur && curMode !== "베란다" && (
+          {cur && curMode === "농사" && (
             <SatelliteCard
               key={cur.name}
               field={cur}
