@@ -226,7 +226,12 @@ export function SatelliteCard(props: {
 
   const card = { background: "#fff", borderRadius: 20, padding: 16, marginTop: 12, boxShadow: "0 1px 0 #d9e2d8", borderLeft: `8px solid ${C.water}` } as const;
 
-  const start = mapAt ?? spot ?? (field.lat !== undefined && field.lon !== undefined ? { lat: field.lat, lon: field.lon } : null);
+  // 지도를 처음 펼 자리: 고른 자리 → 저장된 밭 → 밭 좌표 → 밭의 시·군(군청 부근)
+  const regionAt = field.region ? REGIONS.find((r) => r.name === field.region) : undefined;
+  const start =
+    mapAt ??
+    spot ??
+    (field.lat !== undefined && field.lon !== undefined ? { lat: field.lat, lon: field.lon } : regionAt ? { lat: regionAt.lat, lon: regionAt.lon } : null);
   if (mapOn && start && (picking || !spot)) {
     return (
       <div style={card} data-testid="sat-card">
