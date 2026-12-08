@@ -40,6 +40,7 @@ export type Field = {
   region?: string; // 시·군
   lat?: number;
   lon?: number;
+  spot?: { lat: number; lon: number }; // 밭에 서서 잡은 정확한 밭 자리 (위성용)
   sprayer?: Sprayer; // 기본으로 쓰는 통의 종류
   tankL?: number; // 그 통의 크기(L)
   rigs?: Rig[]; // 이 밭에서 쓰는 장비 전부 (등짐 + 드론처럼 여러 개)

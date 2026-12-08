@@ -18,6 +18,7 @@ import {
 } from "./lib/store";
 import { FertPanel } from "./ui/FertPanel";
 import { InstallButton } from "./ui/InstallButton";
+import { SatelliteCard } from "./ui/SatelliteCard";
 import { scheduleReminder, testPush } from "./lib/push";
 import type { PushState } from "./lib/push";
 import { prepareImageForUpload, SERVER_LIMIT } from "../../lib/clientImage";
@@ -498,6 +499,7 @@ export default function PhotoDoctorV2() {
         sprayer: fRigs[0]?.sprayer,
         tankL: fRigs[0]?.tankL,
         waterPer10a: fields.find((f) => f.name === name)?.waterPer10a,
+        spot: fields.find((f) => f.name === name)?.spot,
         region: fRegion?.name,
         lat: fRegion?.lat,
         lon: fRegion?.lon,
@@ -1268,6 +1270,19 @@ export default function PhotoDoctorV2() {
           ))}
 
           {weatherCard}
+
+          {cur && curMode !== "베란다" && (
+            <SatelliteCard
+              key={cur.name}
+              field={cur}
+              onSaveSpot={(spot) => {
+                const next = fields.map((f) => (f.name === cur.name ? { ...f, spot: spot ?? undefined } : f));
+                setFields(next);
+                saveFields(next);
+              }}
+              photo={<PhotoButtons testid="sat-diag" tone={C.amber} disabled={loading} onFile={(f) => void runDiagnose([f])} />}
+            />
+          )}
 
           <div style={{ ...S.card, borderLeft: `8px solid ${C.amber}` }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
