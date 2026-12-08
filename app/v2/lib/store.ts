@@ -1,5 +1,6 @@
 // 포토닥터 2 — 사진 농사일지 저장소
 // 일지는 농민 휴대폰(IndexedDB)에만 저장한다. 서버 비용 0원, 로그인 불필요.
+import { syncFields } from "./account";
 
 export type EntryKind = "spray" | "growth" | "work" | "diag";
 
@@ -134,6 +135,7 @@ export function saveFields(fields: Field[]): void {
   } catch {
     /* 저장 공간이 막힌 휴대폰에서는 밭 목록만 다시 입력하면 된다 */
   }
+  syncFields(fields); // 가입한 사람은 서버에도 맡긴다
 }
 
 export function newId(): string {

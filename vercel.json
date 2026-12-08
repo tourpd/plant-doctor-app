@@ -1,4 +1,15 @@
 {
-  "regions": ["icn1"],
-  "crons": [{ "path": "/api/v2/remind/cron", "schedule": "0 22 * * *" }]
+  "regions": [
+    "icn1"
+  ],
+  "crons": [
+    {
+      "path": "/api/v2/remind/cron",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/v2/watch/cron",
+      "schedule": "0 23 * * *"
+    }
+  ]
 }

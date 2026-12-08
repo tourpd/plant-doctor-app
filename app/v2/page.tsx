@@ -19,6 +19,7 @@ import {
 import { FertPanel } from "./ui/FertPanel";
 import { InstallButton } from "./ui/InstallButton";
 import { SatelliteCard } from "./ui/SatelliteCard";
+import { AccountCard } from "./ui/AccountCard";
 import { scheduleReminder, testPush } from "./lib/push";
 import type { PushState } from "./lib/push";
 import { prepareImageForUpload, SERVER_LIMIT } from "../../lib/clientImage";
@@ -1034,6 +1035,20 @@ export default function PhotoDoctorV2() {
       {/* ───────── 밭 등록 (처음 한 번) ───────── */}
       {ready && (mode === "field" || fields.length === 0) && (
         <>
+          {fields.length === 0 && (
+            <AccountCard
+              loginOnly
+              fields={fields}
+              onFields={(next) => {
+                setFields(next);
+                saveFields(next);
+                if (next[0]) {
+                  setCurName(next[0].name);
+                  setCurrentField(next[0].name);
+                }
+              }}
+            />
+          )}
           <div style={S.card}>
             <b>먼저 어디서 키우는지 알려 주세요</b>
             <div style={{ fontSize: 16, color: "#555" }}>
@@ -1270,6 +1285,20 @@ export default function PhotoDoctorV2() {
           ))}
 
           {weatherCard}
+
+          {cur && (
+            <AccountCard
+              fields={fields}
+              onFields={(next) => {
+                setFields(next);
+                saveFields(next);
+                if (!next.some((f) => f.name === curName) && next[0]) {
+                  setCurName(next[0].name);
+                  setCurrentField(next[0].name);
+                }
+              }}
+            />
+          )}
 
           {cur && curMode === "농사" && (
             <SatelliteCard

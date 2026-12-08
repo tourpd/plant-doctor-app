@@ -32,6 +32,16 @@ async function subscribe(): Promise<PushSubscription | PushState> {
   );
 }
 
+/** 이 휴대폰의 알림 주소 (허락을 안 했거나 안 되는 휴대폰이면 이유) */
+export async function pushAddress(): Promise<PushSubscriptionJSON | PushState> {
+  try {
+    const sub = await subscribe();
+    return typeof sub === "string" ? sub : sub.toJSON();
+  } catch {
+    return "server";
+  }
+}
+
 /** date(YYYY-MM-DD) 아침 7시에 알림을 맡긴다 */
 export async function scheduleReminder(r: { id: string; date: string; title: string; body: string }): Promise<PushState> {
   try {
