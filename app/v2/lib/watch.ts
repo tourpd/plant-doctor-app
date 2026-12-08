@@ -75,18 +75,20 @@ export async function runWatch(budgetMs = 45000): Promise<{ farmers: number; fie
     const f = doc.data() as Farmer;
     const watch: Record<string, Watch> = { ...(f.watch ?? {}) };
     let touched = false;
-    for (const field of f.fields ?? []) {
+    // 한 농민의 밭은 네 곳씩 한꺼번에 본다
+    const todo = (f.fields ?? []).filter((x) => watchable(x));
+    for (let i = 0; i < todo.length; i += 4) {
       if (Date.now() - t0 > budgetMs) break;
-      if (!watchable(field)) continue;
-      try {
-        const res = await checkField(field, watch[field.name]);
+      const res = await Promise.all(todo.slice(i, i + 4).map((field) => checkField(field, watch[field.name]).then((r) => ({ field, r })).catch((e) => (console.error("❌ WATCH FIELD:", e), { field, r: undefined }))));
+      for (const { field, r } of res) {
         fields++;
-        if (!res) continue;
-        const next: Watch = { date: res.date, ndvi: res.ndvi, checkedAt: Date.now(), ...(watch[field.name]?.alertedDate ? { alertedDate: watch[field.name].alertedDate } : {}) };
-        if (res.alert && f.subscription && pushOn && next.alertedDate !== res.date) {
+        if (r === undefined) failed++;
+        if (!r) continue;
+        const next: Watch = { date: r.date, ndvi: r.ndvi, checkedAt: Date.now(), ...(watch[field.name]?.alertedDate ? { alertedDate: watch[field.name].alertedDate } : {}) };
+        if (r.alert && f.subscription && pushOn && next.alertedDate !== r.date) {
           try {
-            await webpush.sendNotification(f.subscription, JSON.stringify({ title: res.alert.title, body: res.alert.body, tag: `watch-${field.name}`, url: "/v2" }));
-            next.alertedDate = res.date;
+            await webpush.sendNotification(f.subscription, JSON.stringify({ title: r.alert.title, body: r.alert.body, tag: `watch-${field.name}`, url: "/v2" }));
+            next.alertedDate = r.date;
             alerts++;
           } catch (e) {
             const code = (e as { statusCode?: number })?.statusCode;
@@ -96,9 +98,6 @@ export async function runWatch(budgetMs = 45000): Promise<{ farmers: number; fie
         }
         watch[field.name] = next;
         touched = true;
-      } catch (e) {
-        console.error("❌ WATCH FIELD:", e);
-        failed++;
       }
     }
     await doc.ref.update({ watchedAt: Date.now(), ...(touched ? { watch } : {}) });

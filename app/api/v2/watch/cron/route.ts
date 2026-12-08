@@ -4,7 +4,7 @@ import { farmersReady } from "../../../../v2/lib/farmers";
 import { runWatch } from "../../../../v2/lib/watch";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -12,5 +12,5 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
   if (!farmersReady()) return NextResponse.json({ ok: false, code: "no-store" });
-  return NextResponse.json({ ok: true, ...(await runWatch()) });
+  return NextResponse.json({ ok: true, ...(await runWatch(240000)) });
 }
