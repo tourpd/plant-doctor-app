@@ -18,11 +18,15 @@ export async function GET(req: Request) {
     try {
       const r = await fetch(`https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=1&page=1&type=address&category=parcel&format=json&query=${encodeURIComponent("홍성군 홍성읍 오관리 1")}&key=${encodeURIComponent(k)}&domain=${encodeURIComponent(process.env.VWORLD_DOMAIN ?? "https://plant-doctor-app.vercel.app")}`, { cache: "no-store" });
       out.search = { status: r.status, body: (await r.text()).split(k).join("***").slice(0, 300) };
-    } catch (e) { out.search = String(e); }
+    } catch (e) { out.search = String(e) + " | " + String((e as { cause?: unknown }).cause); }
     try {
       const r = await fetch(`https://api.vworld.kr/req/wmts/1.0.0/${k}/Satellite/17/51046/111622.jpeg`, { cache: "no-store" });
       out.tile = { status: r.status, type: r.headers.get("content-type"), body: r.ok ? "" : (await r.text()).split(k).join("***").slice(0, 200) };
-    } catch (e) { out.tile = String(e); }
+    } catch (e) { out.tile = String(e) + " | " + String((e as { cause?: unknown }).cause); }
+    try {
+      const r = await fetch(`http://api.vworld.kr/req/wmts/1.0.0/${k}/Satellite/17/51046/111622.jpeg`, { cache: "no-store" });
+      out.tileHttp = { status: r.status, type: r.headers.get("content-type") };
+    } catch (e) { out.tileHttp = String(e) + " | " + String((e as { cause?: unknown }).cause); }
     return NextResponse.json(out);
   }
   try {
