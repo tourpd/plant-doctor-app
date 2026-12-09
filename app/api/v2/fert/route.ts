@@ -15,7 +15,11 @@ export async function GET(req: Request) {
     const pnus = prsc.split(",").map((v) => v.replace(/\D/g, "")).filter((v) => v.length === 19).slice(0, 10);
     const cc = (new URL(req.url).searchParams.get("cc") ?? "00021").replace(/\D/g, "").padStart(5, "0").slice(0, 5);
     const out: Record<string, string> = {};
-    for (const p of pnus) out[p] = await prscProbe(p, cc);
+    const v1 = new URL(req.url).searchParams.get("v") === "1";
+    for (const p of pnus) {
+      out[p] = await prscProbe(p, cc, v1);
+      await new Promise((r) => setTimeout(r, 300));
+    }
     return NextResponse.json(out);
   }
   // 관리용: 작물표 만들기 (하루 한도를 아끼려고 아무나 못 부르게 정해진 값을 요구)
