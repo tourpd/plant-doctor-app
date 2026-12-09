@@ -340,6 +340,9 @@ export default function PhotoDoctorV2() {
 
   // 기록 입력
   const [useIdx, setUseIdx] = useState(-1);
+  // 내 작물에 등록되지 않은 약일 때, 다른 작물 사용법을 참고로 볼 작물
+  const [otherCrop, setOtherCrop] = useState("");
+  const [otherMore, setOtherMore] = useState(false);
   const [tankL, setTankL] = useState("20");
   const [amount, setAmount] = useState("");
   const [nextDays, setNextDays] = useState(0);
@@ -553,6 +556,8 @@ export default function PhotoDoctorV2() {
           ? ai
           : matchUseIndex(uses, cur.crop);
     setLabel({ ...raw, uses });
+    setOtherCrop("");
+    setOtherMore(false);
     setUseIdx(idx >= 0 ? idx : uses.length > 0 ? -2 : -1);
     setTankL(String(rigs[ri]?.tankL ?? tankOptions(modeOf(cur))[0].liters));
     setWaterAdj(1);
@@ -815,6 +820,11 @@ export default function PhotoDoctorV2() {
   const offLabel = !!label && label.uses.length > 0 && useIdx === -2;
   const official = label?.source === "official";
   const missing = official ? NOT_IN_DATA : NOT_ON_LABEL;
+  // 내 작물에는 등록되지 않았지만 다른 작물에 쓰는 법은 알려 준다 (대표님 지시 2026-12-09).
+  // 유기농업자재는 공식 자료에 시험 작물만 올라 있어 '치면 안 된다'고 하지 않는다.
+  const notForMyCrop = offLabel && label?.category !== "유기농업자재";
+  const otherCrops = offLabel && label ? Array.from(new Set(label.uses.filter((u) => !u.drone && u.crop).map((u) => u.crop as string))) : [];
+  const otherRows = offLabel && label && otherCrop ? label.uses.filter((u) => !u.drone && u.crop === otherCrop) : [];
   const rigs = cur ? rigsOf(cur) : [];
   const rig = rigs[rigIdx] ?? rigs[0] ?? null;
   // 내 작물에 등록된 줄이 여러 개면(병해충별) 골라서 본다
@@ -1637,7 +1647,9 @@ export default function PhotoDoctorV2() {
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={srOnly}>{k}</div>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: v ? C.ink : "#888" }}>{v ?? missing}</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: v ? C.ink : "#888" }}>
+                      {v ?? (notForMyCrop && cur && k !== "어디에 쓰나" ? `${cur.crop}에는 등록되지 않음 (아래 다른 작물 사용법 참고)` : missing)}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1766,14 +1778,71 @@ export default function PhotoDoctorV2() {
               )}
             </div>
           )}
-          {offLabel && (
+          {offLabel && !notForMyCrop && (
             <div style={S.warn}>
-              {official && label.category === "유기농업자재"
-                ? `공식 자료에는 이 자재의 시험 작물(${Array.from(new Set(label.uses.map((u) => u.crop))).slice(0, 4).join(", ")})만 올라 있습니다. ${cur.crop}에 쓰는 양과 방법은 라벨 뒷면을 확인하세요.`
-                : official
-                ? `공식 등록 자료에서 이 제품의 ${cur.crop} 사용법을 찾지 못했습니다. 이 자료에 빠진 작물도 있으니 라벨 뒷면의 적용 작물을 확인하고, 라벨에도 없으면 쓰지 마세요.`
-                : `이 라벨의 사용 표에 ${cur.crop}이(가) 없습니다. 등록되지 않은 작물에는 쓰면 안 되니, 치기 전에 농약사에 꼭 확인하세요.`}
+              {`공식 자료에는 이 자재의 시험 작물(${Array.from(new Set(label.uses.map((u) => u.crop))).slice(0, 4).join(", ")})만 올라 있습니다. ${cur.crop}에 쓰는 양과 방법은 라벨 뒷면을 확인하세요.`}
             </div>
+          )}
+          {notForMyCrop && (
+            <>
+              <div style={S.warn} data-testid="not-my-crop">
+                <div style={{ fontSize: 21, fontWeight: 900 }}>⛔ {cur.crop}에는 치면 안 됩니다</div>
+                <div style={{ marginTop: 4 }}>
+                  이 약은 {cur.crop}에 등록되지 않았습니다. 등록되지 않은 작물에 치면 수확물 잔류농약 검사에서 부적합이 나올 수 있습니다.
+                </div>
+                <div style={{ marginTop: 4, fontSize: 15, fontWeight: 600 }}>
+                  {official
+                    ? `공식 등록 자료 기준입니다. 라벨 뒷면 적용 작물에 ${cur.crop}이(가) 적혀 있으면 라벨을 따르세요.`
+                    : `찍은 라벨의 사용 표에 ${cur.crop}이(가) 없습니다. 표가 잘렸으면 뒷면을 한 장 더 찍어 주세요.`}
+                </div>
+              </div>
+              {otherCrops.length > 0 && (
+                <div style={S.card} data-testid="other-crops">
+                  <b style={{ fontSize: 19 }}>다른 작물에는 이렇게 씁니다</b>
+                  <div style={{ fontSize: 15, color: "#555" }}>참고용입니다. 작물을 누르면 그 작물의 사용법이 나옵니다.</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+                    {(otherMore ? otherCrops : otherCrops.slice(0, 10)).map((c) => (
+                      <button key={c} style={chip(otherCrop === c)} onClick={() => setOtherCrop(otherCrop === c ? "" : c)}>
+                        {c}
+                      </button>
+                    ))}
+                    {!otherMore && otherCrops.length > 10 && (
+                      <button style={chip(false)} onClick={() => setOtherMore(true)}>
+                        더 보기 ({otherCrops.length - 10})
+                      </button>
+                    )}
+                  </div>
+                  {otherRows.length > 0 && (
+                    <div style={{ marginTop: 10 }} data-testid="other-rows">
+                      <div style={{ fontWeight: 900, color: C.amber }}>
+                        {otherCrop}에 칠 때 ({cur.crop} 아님)
+                      </div>
+                      {otherRows.slice(0, 8).map((u, i) => {
+                        const per = sprayPlan(u, { sprayer: rig?.sprayer === "드론" ? undefined : rig?.sprayer, tankL: rig?.sprayer === "드론" ? 20 : rig?.tankL, product: label.product_name ?? undefined }).lines[0];
+                        return (
+                          <div key={i} style={{ borderTop: "1px solid #e5e7eb", padding: "8px 0", fontSize: 17 }}>
+                            <b>{u.target ?? "대상 병해충 표시 없음"}</b>
+                            <div>
+                              {[
+                                u.dilution && `희석 ${u.dilution}`,
+                                u.per_10a_amount !== null && u.per_10a_amount !== undefined && !u.dilution && `10a(300평)에 ${u.per_10a_amount}${u.per_10a_unit ?? ""}`,
+                                u.timing,
+                                typeof u.max_count === "number" && `${u.max_count}회 이내`,
+                                typeof u.phi_days === "number" && `수확 ${u.phi_days}일 전까지`,
+                              ]
+                                .filter(Boolean)
+                                .join(" / ") || missing}
+                            </div>
+                            {per && <div style={{ color: "#555", fontSize: 16 }}>{per}</div>}
+                          </div>
+                        );
+                      })}
+                      {otherRows.length > 8 && <div style={{ fontSize: 15, color: "#555" }}>이 작물의 나머지 {otherRows.length - 8}줄은 아래 사용 표(전체)에 있습니다.</div>}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
           {label.readable && indoorNote && <div style={S.card}>{indoorNote}</div>}
           {label.readable && weatherCard}
