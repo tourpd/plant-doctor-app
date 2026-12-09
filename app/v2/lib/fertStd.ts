@@ -1,7 +1,7 @@
 // app/v2/lib/fertStd.ts  (서버에서만 쓴다)
 // 농촌진흥청 국립농업과학원 "작물별 비료 표준사용량 처방 정보" (공공데이터포털, 열쇠: DATA_GO_KR_KEY)
 // 이용허락범위: 저작자표시-비영리-변경금지 → 숫자는 고치지 않고 출처를 붙여 그대로 보여 준다.
-// 작물코드표가 따로 없어서, 처음 한 번 코드를 차례로 물어 "작물명 → 코드" 표를 만들어 둔다.
+// 작물코드표는 공식 기술명세서(비료표준 작물 코드표, 302개)에서 옮겨 fertCrops.json에 둔다.
 import type { FertStd, NPK } from "./fert";
 
 const URL_BASE = "https://apis.data.go.kr/1390802/SoilEnviron/FrtlzrStdUse/getSoilFrtlzrQyList";
@@ -45,6 +45,19 @@ async function fetchCode(code: string): Promise<FertStd | null> {
 import CROPS from "../data/fertCrops.json";
 const byCode = new Map<string, FertStd>();
 const norm = (v: string) => v.replace(/\s+|\(.*?\)/g, "");
+/** 작물 이름 → 코드. 과수처럼 나이별로 여럿이면 다 자란 나무(비옥지·온주·비화산 유자 기준) 것을 고른다 */
+export function pickCode(crop: string): string | undefined {
+  const all = Object.entries(CROPS as Record<string, string>);
+  let cands = all.filter(([, n]) => norm(n) === crop);
+  if (!cands.length) cands = all.filter(([, n]) => norm(n).startsWith(crop));
+  if (!cands.length) cands = all.filter(([, n]) => crop.startsWith(norm(n)) && norm(n).length >= 2);
+  if (!cands.length) return undefined;
+  if (cands.length === 1) return cands[0][0];
+  const tree = cands.some(([, n]) => /년/.test(n));
+  if (!tree) return cands[0][0];
+  const good = cands.filter(([, n]) => !/척박지|만감|유자\(화산/.test(n));
+  return (good.length ? good : cands)[(good.length ? good : cands).length - 1][0];
+}
 function codeTable(): Map<string, string> {
   const m = new Map<string, string>();
   for (const [code, name] of Object.entries(CROPS as Record<string, string>)) if (!m.has(norm(name))) m.set(norm(name), code);
@@ -78,19 +91,11 @@ export type FertStdResult =
 /** 작물 이름으로 표준 처방을 찾는다. "고추" → 고추(노지) 등 이름이 든 첫 작물 */
 export async function findFertStd(cropRaw: string): Promise<FertStdResult> {
   if (!hasFertKey()) return { ok: false, code: "no-key" };
-  const crop = norm(cropRaw);
+  const crop = ({ 파: "대파", 쪽파: "쪽파" } as Record<string, string>)[norm(cropRaw)] ?? norm(cropRaw);
   if (crop.length < 1) return { ok: false, code: "no-crop" };
-  const t = codeTable();
-  let code = t.get(crop);
-  if (!code) {
-    for (const [name, c] of t) {
-      if (name.startsWith(crop) || crop.startsWith(name)) {
-        code = c;
-        break;
-      }
-    }
-  }
+  const code = pickCode(crop);
   const std = code ? byCode.get(code) ?? (await fetchCode(code)) : null;
+  if (code && std) byCode.set(code, std);
   return std ? { ok: true, std, source: FERT_STD_SOURCE } : { ok: false, code: "not-found" };
 }
 
