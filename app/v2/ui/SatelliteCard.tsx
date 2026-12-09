@@ -120,7 +120,8 @@ export function SatelliteCard(props: {
   const [got, setGot] = useState<{ key: string; data: SatData } | null>(null);
   const [locating, setLocating] = useState(false);
   const [msg, setMsg] = useState("");
-  const [open, setOpen] = useState(true);
+  // 첫 화면에서는 접어 둔다. 누르면 펼쳐지고, 다시 누르면 접힌다 (대표님 지시 2026-12-09)
+  const [open, setOpen] = useState(false);
   // 항공사진 지도(브이월드)를 쓸 수 있는지, 그리고 지도에서 밭 고르기
   const [mapOn, setMapOn] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -224,11 +225,11 @@ export function SatelliteCard(props: {
       aria-expanded={open}
       style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", border: "none", background: "transparent", padding: 0, textAlign: "left", color: C.ink }}
     >
-      <div style={{ width: 56, height: 56, borderRadius: 18, background: C.waterSoft, color: C.water, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 30 }} aria-hidden="true">
+      <div style={{ width: open ? 56 : 44, height: open ? 56 : 44, borderRadius: open ? 18 : 14, background: C.waterSoft, color: C.water, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: open ? 30 : 24 }} aria-hidden="true">
         {SAT_ON ? "🛰" : "📍"}
       </div>
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.2 }}>{SAT_ON ? "위성으로 본 내 밭" : "내 밭 위치"}</div>
+        <div style={{ fontSize: open ? 22 : 19, fontWeight: 900, lineHeight: 1.2 }}>{SAT_ON ? "위성으로 본 내 밭" : "내 밭 위치"}</div>
         <div style={{ fontSize: 15, color: C.sub, fontWeight: 700 }}>
           {!SAT_ON
             ? spot?.addr
@@ -239,7 +240,9 @@ export function SatelliteCard(props: {
               : "5일마다 위성이 밭을 찍어요"}
         </div>
       </div>
-      <span style={{ fontSize: 22, color: C.sub }} aria-hidden="true">{open ? "▴" : "▾"}</span>
+      <span data-testid="sat-toggle" style={{ flexShrink: 0, minHeight: 40, padding: "0 12px", borderRadius: 12, background: C.waterSoft, color: C.water, fontSize: 16, fontWeight: 900, display: "flex", alignItems: "center", gap: 4 }}>
+        {open ? "닫기 ▴" : "열기 ▾"}
+      </span>
     </button>
   );
 
