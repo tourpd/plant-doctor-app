@@ -104,3 +104,22 @@ export async function fertProbe(code = "00001"): Promise<string> {
     return `error ${String((e as Error)?.message ?? e).slice(0, 160)}`;
   }
 }
+
+// ── 지번(PNU)별 비료사용처방 V2 (토양검정을 받은 필지만 나온다) ──
+const PRSC_BASE = "https://apis.data.go.kr/1390802/SoilEnviron_FrtlzrUse_V2";
+/** 점검용: 지번코드·작물코드로 처방 원문 앞부분 (열쇠는 가린다) */
+export async function prscProbe(pnu: string, crop: string): Promise<string> {
+  const key = process.env.DATA_GO_KR_KEY ?? "";
+  const fn = crop === "00000" ? "getSoilFrtlzrExamRiceInfo" : "getSoilFrtlzrExamInfo";
+  const extra = crop === "00000" ? "&rice_Qlt_Code=1" : "";
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(`${PRSC_BASE}/${fn}?serviceKey=${encodeURIComponent(key)}&PNU_Code=${pnu}&crop_Code=${crop}${extra}`, { cache: "no-store", signal: ctl.signal });
+    return `${r.status} ${(await r.text()).slice(0, 1200)}`.replace(key, "***");
+  } catch (e) {
+    return `error ${String((e as Error)?.message ?? e).slice(0, 160)}`;
+  } finally {
+    clearTimeout(t);
+  }
+}
