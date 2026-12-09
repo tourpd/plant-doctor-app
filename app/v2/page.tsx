@@ -45,8 +45,12 @@ import {
   worksFor,
 } from "./lib/logic";
 import type { WeatherDay } from "./lib/logic";
+import { similarCrops } from "./lib/crop";
 
 type LabelUse = {
+  method?: string;
+  manual?: string;
+  water_basis?: string;
   crop: string;
   target: string | null;
   dilution: string | null;
@@ -824,6 +828,7 @@ export default function PhotoDoctorV2() {
   // 유기농업자재는 공식 자료에 시험 작물만 올라 있어 '치면 안 된다'고 하지 않는다.
   const notForMyCrop = offLabel && label?.category !== "유기농업자재";
   const otherCrops = offLabel && label ? Array.from(new Set(label.uses.filter((u) => !u.drone && u.crop).map((u) => u.crop as string))) : [];
+  const nearCrops = offLabel && label && cur ? similarCrops(label.uses.map((u) => u.crop ?? ""), cur.crop) : [];
   const otherRows = offLabel && label && otherCrop ? label.uses.filter((u) => !u.drone && u.crop === otherCrop) : [];
   const rigs = cur ? rigsOf(cur) : [];
   const rig = rigs[rigIdx] ?? rigs[0] ?? null;
@@ -1691,6 +1696,7 @@ export default function PhotoDoctorV2() {
                     {myUses.map(({ u, i }) => (
                       <button key={i} data-testid={`use-${i}`} style={chip(useIdx === i)} onClick={() => setUseIdx(i)}>
                         {u.drone ? "🚁 드론 · " : ""}
+                        {u.method ? `${u.method.replace(/\(.*\)/, "")} · ` : ""}
                         {u.target ?? u.crop}
                         {u.dilution ? ` ${u.dilution}` : u.per_10a_amount !== null ? ` ${u.per_10a_amount}${u.per_10a_unit}` : ""}
                         {/* 같은 병해충이 두 줄로 올라 있을 때 구분되게 횟수·수확 전 일수를 붙인다 */}
@@ -1765,7 +1771,12 @@ export default function PhotoDoctorV2() {
                   ))}
                 </div>
               )}
-              {plan?.basis && <div style={{ fontSize: 13, color: C.sub, marginTop: 6 }}>{plan.basis}</div>}
+              {plan?.basis && <div style={{ fontSize: plan.basis.includes("계산하지 않았습니다") ? 16 : 13, fontWeight: plan.basis.includes("계산하지 않았습니다") ? 800 : 400, color: plan.basis.includes("계산하지 않았습니다") ? "#8a4b00" : C.sub, marginTop: 6 }} data-testid="plan-basis">{plan.basis}</div>}
+              {dose.length > 0 && (
+                <div style={{ fontSize: 13, color: C.sub, marginTop: 6 }} data-testid="label-first">
+                  ※ 참고용 계산입니다. 치기 전에 제품 라벨의 사용량을 꼭 확인하세요. 라벨과 다르면 라벨이 기준입니다.
+                </div>
+              )}
               {rigs.length === 0 && dose.length > 0 && (
                 <button style={{ ...S.subBtn, fontSize: 16 }} onClick={() => openFieldForm(cur)}>
                   내 약통 크기 알려 주기 (지금은 20L로 계산)
@@ -1790,6 +1801,11 @@ export default function PhotoDoctorV2() {
                 <div style={{ marginTop: 4 }}>
                   이 약은 {cur.crop}에 등록되지 않았습니다. 등록되지 않은 작물에 치면 수확물 잔류농약 검사에서 부적합이 나올 수 있습니다.
                 </div>
+                {nearCrops.length > 0 && (
+                  <div style={{ marginTop: 6, fontSize: 16, fontWeight: 800 }} data-testid="near-crops">
+                    이름이 비슷한 등록 작물: {nearCrops.slice(0, 6).join(", ")}. 서로 다른 작물입니다. 내 작물이 이 가운데 하나라면 밭 정보에서 작물 이름을 그대로 고쳐 주세요.
+                  </div>
+                )}
                 <div style={{ marginTop: 4, fontSize: 15, fontWeight: 600 }}>
                   {official
                     ? `공식 등록 자료 기준입니다. 라벨 뒷면 적용 작물에 ${cur.crop}이(가) 적혀 있으면 라벨을 따르세요.`

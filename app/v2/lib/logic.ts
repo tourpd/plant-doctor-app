@@ -164,7 +164,12 @@ export function buildAlerts(entries: Entry[]): Alert[] {
 // AI가 아니라 산수로만 계산한다. 라벨에 숫자가 없으면 계산하지 않는다.
 export const PYEONG_PER_10A = 302.5; // 10a = 1,000㎡ = 약 302.5평
 
+import { cropMatch } from "./crop";
+
 export type DoseInput = {
+  manual?: string; // 면적으로 계산하면 안 되는 사용법(포기마다 관주·침지 등). 등록 문구를 그대로 보여 준다
+  method?: string; // 관주·침지·토양처리처럼 잎에 뿌리는 것이 아닌 방법 이름
+  water_basis?: string; // 물량이 등록 자료의 어떤 글자에서 왔는지 ("1ℓ/㎡")
   drone?: boolean; // 드론(무인항공) 전용으로 등록된 사용법
   dilution_x: number | null; // 희석배수 (1000배면 1000)
   per_10a_amount: number | null; // 10a당 사용량 숫자
@@ -364,9 +369,19 @@ export function sprayPlan(
     };
   }
 
-  // 물에 타서 뿌리는 약
+  // 물에 타서 쓰는 약
   if (x) {
-    lines.push(`${fmt(tank)}L 통 한 통에 → ${name} ${fmtAmt((tank * 1000) / x)} (${fmt(x)}배)`);
+    lines.push(`${use.method ? `물 ${fmt(tank)}L에` : `${fmt(tank)}L 통 한 통에`} → ${name} ${fmtAmt((tank * 1000) / x)} (${fmt(x)}배)`);
+    // 포기마다 주는 관주·담그기(침지) 등은 밭 넓이로 물량을 정할 수 없다. 틀린 숫자를 내느니 등록 문구를 그대로 보여 준다
+    if (use.manual) {
+      return {
+        lines,
+        waterL: null,
+        basis: use.manual,
+        blocked: "",
+        viz: { kind: "tank", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area: 0, waterL: 0, total: "", tanks: 0 },
+      };
+    }
     if (area) {
       const learned = opts.waterPer10a && opts.waterPer10a > 0 ? opts.waterPer10a : 0;
       const per10a =
@@ -375,10 +390,12 @@ export function sprayPlan(
           : (learned || defaultWaterPer10a(opts.crop ?? "")) * (opts.adjust && !learned ? opts.adjust : 1);
       const water = per10a * ratio;
       lines.push(`내 밭 ${fmt(area)}평 → 물 약 ${fmt(water)}L에 ${name} ${fmtAmt((water * 1000) / x)}`);
-      lines.push(`${fmt(tank)}L 통으로 ${tanksText(water, tank)}`);
+      if (!use.method) lines.push(`${fmt(tank)}L 통으로 ${tanksText(water, tank)}`);
       const basis =
         use.spray_l_per_10a && use.spray_l_per_10a > 0
-          ? `물량은 자료에 적힌 기준(10a당 ${fmt(use.spray_l_per_10a)}L)`
+          ? use.water_basis
+            ? `${use.method ?? "살포"} 물량은 등록 기준(${use.water_basis} = 300평당 약 ${fmt(use.spray_l_per_10a)}L)입니다`
+            : `물량은 자료에 적힌 기준(10a당 ${fmt(use.spray_l_per_10a)}L)`
           : learned
             ? `물량은 이 밭에서 실제로 쓴 기록 기준(300평당 약 ${fmt(learned)}L)`
             : `물량은 일반 기준(300평당 약 ${fmt(per10a)}L)입니다. 치고 나서 실제로 쓴 물을 적으면 다음부터 내 밭에 맞춰 계산합니다`;
@@ -418,12 +435,8 @@ export function sprayPlan(
 
 /** 라벨의 작물 이름이 내 작물과 같은 줄 찾기 (AI가 못 골랐을 때 대비) */
 export function matchUseIndex(uses: { crop: string }[], crop: string): number {
-  const c = crop.replace(/\s+/g, "");
-  if (!c) return -1;
-  return uses.findIndex((u) => {
-    const uc = (u.crop ?? "").replace(/\s+/g, "");
-    return uc.length > 0 && (uc.includes(c) || c.includes(uc));
-  });
+  if (!crop.replace(/\s+/g, "")) return -1;
+  return uses.findIndex((u) => cropMatch(u.crop ?? "", crop));
 }
 
 // ───────── 도프 제품 추천표 ─────────

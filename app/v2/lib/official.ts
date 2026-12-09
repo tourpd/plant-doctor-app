@@ -2,6 +2,8 @@
 // 공식 등록 자료(국립농산물품질관리원 "병해충별 자재 정보", 농식품 빅데이터 클라우드)를
 // 포토닥터가 쓰는 라벨 형식으로 바꾼다. 숫자는 자료에 적힌 그대로만 쓴다.
 
+import { cropMatch } from "./crop";
+
 export const OFFICIAL_SOURCE = "국립농산물품질관리원 병해충별 자재 정보";
 
 /** 자료 한 줄 = 제품 × 작물 × 병해충 */
@@ -40,6 +42,9 @@ export type OfficialUse = {
   max_count: number | null;
   phi_days: number | null;
   drone?: boolean; // 드론(무인항공) 전용 사용법
+  method?: string; // 관주·침지·토양처리 등 (잎에 뿌리는 것이 아닐 때만)
+  manual?: string; // 밭 넓이로 계산하면 안 될 때, 등록 문구 그대로
+  water_basis?: string; // 물량의 근거가 된 등록 글자 ("1ℓ/㎡")
 };
 
 export type OfficialProduct = {
@@ -83,6 +88,35 @@ export function parsePer10a(text: string): { amount: number | null; unit: string
   return amount > 0 ? { amount, unit } : { amount: null, unit: null };
 }
 
+/** 잎에 뿌리는 것이 아닌 사용 방법 이름. 경엽처리(잎에 뿌리기)면 null */
+export function specialMethod(text: string): string | null {
+  const t = s(text);
+  if (/경엽|수관/.test(t) && !/관주|침지|침적/.test(t)) return null;
+  if (/침지|침적/.test(t)) return "담그기(침지)";
+  if (/관주|양액|점적/.test(t)) return /양액/.test(t) ? "관주(양액재배)" : "관주(흙에 물 주듯)";
+  if (/분의|종자/.test(t)) return "종자 처리";
+  if (/도포|주입|수간/.test(t)) return "바르기·주입";
+  if (/훈증|훈연|연무/.test(t)) return "훈증·연무";
+  if (/토양|혼화|육묘상|수면|파구|복토/.test(t)) return "흙·모판 처리";
+  return null;
+}
+
+/** 희석액을 얼마나 주는지: "500ℓ/10a" → 10a당 500L, "1ℓ/㎡" → 10a당 1000L. 못 읽으면 null */
+export function parseLiquidPer10a(text: string): { l: number; raw: string } | null {
+  const t = s(text);
+  const a = t.match(/([\d.,]+)\s*(ℓ|L|l|㎖|ml|mL)\s*\/\s*10\s*a/);
+  if (a) {
+    const n = Number(a[1].replace(/,/g, ""));
+    if (n > 0) return { l: /㎖|ml|mL/.test(a[2]) ? n / 1000 : n, raw: a[0] };
+  }
+  const m = t.match(/([\d.,]+)\s*(ℓ|L|l|㎖|ml|mL)\s*\/\s*(㎡|m2|m²)/);
+  if (m) {
+    const n = Number(m[1].replace(/,/g, ""));
+    if (n > 0) return { l: (/㎖|ml|mL/.test(m[2]) ? n / 1000 : n) * 1000, raw: m[0] };
+  }
+  return null;
+}
+
 /** "수확7일전" → 7 */
 export function parsePhi(text: string): number | null {
   const m = s(text).match(/수확\s*(\d+)\s*일\s*전/);
@@ -121,15 +155,34 @@ function toUse(r: OfficialRow): OfficialUse {
     sprayL = per.unit === "ml" ? per.amount / 1000 : per.amount;
     per = { amount: null, unit: null };
   }
+  // 잎에 뿌리는 약이 아니면(관주·침지 등) 분무기 물량으로 계산하면 안 된다
+  const method = drone ? null : specialMethod(`${s(r.C_USE_MTHD_REGVL)} ${s(r.C_USE_PPRTM_REGVL)}`);
+  let manual: string | null = null;
+  let waterBasis: string | null = null;
+  const qtyRest = qty.replace(/[\d,]+(?:\.\d+)?\s*배/, "").replace(/^[\s\-]+|[\s\-]+$/g, "");
+  if (dil.x !== null && !drone) {
+    const liq = parseLiquidPer10a(qty);
+    if (liq) {
+      // "2000배 1ℓ/㎡", "1000배 500ℓ/10a": 뒤 숫자는 약이 아니라 희석액 양이다
+      sprayL = liq.l;
+      waterBasis = liq.raw;
+      per = { amount: null, unit: null };
+    } else if (method || qtyRest) {
+      manual = qtyRest
+        ? `${method ?? "사용량"}: 등록 사용량은 "${qtyRest}"입니다. 밭 넓이로는 계산하지 않았습니다. 포기 수(또는 처리할 양)에 맞춰 희석액을 준비하세요.`
+        : `${method}: 등록 자료에 물량이 적혀 있지 않아 밭 넓이로는 계산하지 않았습니다. 제품 라벨의 사용량을 따르세요.`;
+    }
+  }
   const era = s(r.A_SAFE_USE_ERA_REGVL);
   const phi = parsePhi(era);
   const timing = [
     s(r.C_USE_PPRTM_REGVL),
     s(r.C_USE_MTHD_REGVL),
     // 사용량이 희석배수도 10a 기준도 아니면(예: 2g/주) 글자 그대로 보여 준다
-    !blank(qty) && dil.x === null && per.amount === null ? `사용량 ${qty}` : "",
+    !blank(qty) && dil.x === null && per.amount === null && sprayL === null ? `사용량 ${qty}` : "",
+    dil.x !== null && qtyRest && !drone ? `사용량 ${qtyRest}` : "",
     per.amount !== null ? `10a당 ${per.amount}${per.unit}` : "",
-    sprayL !== null ? `드론 살포량 10a당 ${sprayL}L` : "",
+    drone && sprayL !== null ? `드론 살포량 10a당 ${sprayL}L` : "",
     // "정식기"처럼 수확 전 일수가 아닌 안전사용 시기는 글자 그대로
     !blank(era) && phi === null ? `${era}까지` : "",
   ]
@@ -147,15 +200,16 @@ function toUse(r: OfficialRow): OfficialUse {
     max_count: parseCount(s(r.A_SAFE_USE_NOFTM_REGVL)),
     phi_days: phi,
     ...(drone ? { drone: true } : {}),
+    ...(method ? { method } : {}),
+    ...(manual ? { manual } : {}),
+    ...(waterBasis ? { water_basis: waterBasis } : {}),
   };
 }
 
 const norm = (v: string): string => v.replace(/\s+/g, "");
 
 function sameCrop(a: string, b: string): boolean {
-  const x = norm(a);
-  const y = norm(b);
-  return x.length > 0 && y.length > 0 && (x.includes(y) || y.includes(x));
+  return cropMatch(a, b);
 }
 
 /** 자료 줄들을 제품(상표 + 품목 + 회사)별로 묶는다 */

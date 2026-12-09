@@ -499,6 +499,13 @@ function toUses(e: MakerEntry, crop: string): OfficialUse[] {
     max_count: null,
     phi_days: null,
     ...(u.drone ? { drone: true } : {}),
+    // 관주만 하는 사용법인데 면적당 물량이 없으면 분무기 물량으로 계산하지 않는다
+    ...(/관주/.test(u.way) && !/엽면|잎에/.test(u.way) && u.dilution_x && !u.spray_l_per_10a
+      ? {
+          method: "관주(물 줄 때 섞어 주기)",
+          manual: "관주: 제조사 자료에 면적당 물량이 없어 밭 넓이로는 계산하지 않았습니다. 주는 물의 양에 맞춰 이 배수로 타세요.",
+        }
+      : {}),
   }));
 }
 
