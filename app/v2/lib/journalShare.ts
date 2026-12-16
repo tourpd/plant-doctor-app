@@ -150,13 +150,16 @@ export function shareEntry(e: Entry, field: Field | null): void {
 }
 
 /** 대기줄에 쌓인 기록을 보낸다. 신호가 없으면 그대로 두고 다음 기회에 다시 보낸다 */
+let sending = false;
 export async function flush(): Promise<boolean> {
   if (!shareOn()) {
     write(OUT_KEY, []);
     return true;
   }
+  if (sending) return false; // 같은 줄을 두 번 보내지 않는다
   const out = read<ShareRow[]>(OUT_KEY, []);
   if (out.length === 0) return true;
+  sending = true;
   try {
     const r = await fetch("/api/v2/journal", {
       method: "POST",
@@ -169,6 +172,8 @@ export async function flush(): Promise<boolean> {
     return true;
   } catch {
     return false;
+  } finally {
+    sending = false;
   }
 }
 
