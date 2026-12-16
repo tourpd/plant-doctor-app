@@ -25,12 +25,20 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60; // 2단계 판정까지 여유
 
-// ✅ OpenAI 설정
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY!,
-  timeout: 40_000, // 한 번 호출이 40초 넘으면 끊음 (멈춤 방지)
-  maxRetries: 1,
-});
+// ✅ OpenAI 설정 (⚠️ 빌드 타임 실행 방지: 요청 시점에만 생성)
+let _openai: OpenAI | null = null;
+function getOpenAI(): OpenAI {
+  if (!_openai) {
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) throw new Error("OPENAI_API_KEY environment variable is missing");
+    _openai = new OpenAI({
+      apiKey,
+      timeout: 40_000, // 한 번 호출이 40초 넘으면 끊음 (멈춤 방지)
+      maxRetries: 1,
+    });
+  }
+  return _openai;
+}
 
 // ✅ Firebase Admin SDK 초기화 (⚠️ 빌드 타임 실행 방지: 함수 안에서만 호출)
 import { initializeApp, cert, getApps } from "firebase-admin/app";
@@ -474,7 +482,8 @@ ${GUARD_PROMPT_DIAGNOSIS_V2}
 아래 이미지를 보고 위 JSON 형식에 맞춰 진단 결과를 작성해주세요.
 `.trim();
 
-    // ✅ GPT 호출
+    // ✅ GPT 호출 (OpenAI 클라이언트는 요청 시점에 생성 — 빌드 타임에 키가 없어도 빌드가 깨지지 않게)
+    const openai = getOpenAI();
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
       temperature: 0,
