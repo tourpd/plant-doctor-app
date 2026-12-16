@@ -30,6 +30,7 @@ import type { Region } from "./lib/regions";
 import {
   addDays,
   buildAlerts,
+  kafNewsUrl,
   matchUseIndex,
   niceDate,
   recommendFor,
@@ -46,6 +47,8 @@ import {
 } from "./lib/logic";
 import type { WeatherDay } from "./lib/logic";
 import { similarCrops } from "./lib/crop";
+import { flush as flushJournal, idOn, pendingCount, setShare as setSharePref, setIdOn, shareEntry, shareOn } from "./lib/journalShare";
+import { getAccount } from "./lib/account";
 
 type LabelUse = {
   method?: string;
@@ -355,6 +358,10 @@ export default function PhotoDoctorV2() {
   const [saved, setSaved] = useState<Entry | null>(null);
   const [pushState, setPushState] = useState<PushState | "pending">("pending");
   const [diaryField, setDiaryField] = useState("");
+  const [delId, setDelId] = useState(""); // 지우기 확인 중인 기록
+  const [share, setShare] = useState(true); // 농가 통계로 보내는 중인가
+  const [shareId, setShareId] = useState(false); // 가입 농가로 함께 보내기 (선택)
+  const [pendingShare, setPendingShare] = useState(0);
 
 
   // 홈 화면에 깔 때 포토닥터가 아니라 "농사일지" 이름·그림으로 깔리게 한다 (이 화면에서만 바꾼다)
@@ -384,6 +391,11 @@ export default function PhotoDoctorV2() {
     getEntries()
       .then(setEntries)
       .catch(() => setError("이 휴대폰에서는 일지를 저장할 수 없습니다."));
+    // 지난번에 신호가 없어 못 보낸 기록을 다시 보낸다
+    setShare(shareOn());
+    setShareId(idOn());
+    setPendingShare(pendingCount());
+    void flushJournal().then(() => setPendingShare(pendingCount()));
   }, []);
 
   const cur = fields.find((f) => f.name === curName) ?? null;
@@ -726,10 +738,15 @@ export default function PhotoDoctorV2() {
       thumb: diagThumb || undefined,
       target: top?.name ?? null,
       memo: diag.causes.map((c) => `${c.name} ${c.confidence}%`).join(", ") || undefined,
+      area: cur.area ?? null,
+      region: cur.region,
+      mode: curMode,
+      farmType: cur.type,
     };
     await putEntry(entry);
     setEntries(await getEntries());
     setDiagSaved(true);
+    shareEntry(entry, cur);
   }
 
   async function readLabel(files: File[], skipOfficial = false) {
@@ -908,6 +925,16 @@ export default function PhotoDoctorV2() {
       phiDays: chosenUse?.phi_days ?? null,
       maxCount: chosenUse?.max_count ?? null,
       nextDate: nextDays > 0 ? addDays(date, nextDays) : null,
+      // 앱이 계산한 약량·물량·통수를 그대로 남긴다 ("얼마나 쳤는지"가 자료로 남는 자리)
+      dose: plan?.viz?.total || undefined,
+      waterL: plan?.waterL ?? null,
+      tankL: plan?.viz?.tankL && plan.viz.tankL > 0 ? plan.viz.tankL : null,
+      tanks: plan?.viz && plan.viz.tanks > 0 ? Math.round(plan.viz.tanks * 100) / 100 : null,
+      dilution: chosenUse?.dilution ?? null,
+      area: cur.area ?? null,
+      region: cur.region,
+      mode: curMode,
+      farmType: cur.type,
     };
     await putEntry(entry);
     // 실제로 쓴 물량을 이 밭의 기준으로 기억한다 (다음 계산부터 반영)
@@ -921,6 +948,7 @@ export default function PhotoDoctorV2() {
     setEntries(await getEntries());
     setSaved(entry);
     setMode("saved");
+    shareEntry(entry, cur);
     if (entry.nextDate) {
       setPushState("pending");
       const rot = entry.moa && (entry.category === "살충제" || entry.category === "살균제") ? ` 지난번 ${entry.moa} 계통이니 다른 계통으로.` : "";
@@ -953,11 +981,16 @@ export default function PhotoDoctorV2() {
         thumb: file ? await safeThumb(file, 640, 0.65) : undefined,
         memo: memo.trim() || undefined,
         work: kind === "work" ? work : undefined,
+        area: cur.area ?? null,
+        region: cur.region,
+        mode: curMode,
+        farmType: cur.type,
       };
       await putEntry(entry);
       setEntries(await getEntries());
       setSaved(entry);
       setMode("saved");
+      shareEntry(entry, cur);
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장하지 못했습니다.");
     } finally {
@@ -1419,7 +1452,7 @@ export default function PhotoDoctorV2() {
           </div>
           <InstallButton />
           <p style={{ fontSize: 13, color: C.sub, marginTop: 16, textAlign: "center" }}>
-            일지는 이 휴대폰에만 저장됩니다. 치기 전에 라벨을 한 번 더 확인하세요.
+            일지는 이 휴대폰에 저장되고, 이름·전화번호·밭 이름을 뺀 기록(지역·작물·약·약량)만 농가 통계로 함께 보냅니다. 치기 전에 라벨을 한 번 더 확인하세요.
           </p>
         </>
       )}
@@ -1445,6 +1478,17 @@ export default function PhotoDoctorV2() {
                   내 밭({cur.crop})과 달라 {diag.rx_crop ?? diag.crop_seen} 기준으로 진단·약을 찾았습니다.
                 </div>
               )}
+            </div>
+          )}
+          {diag.readable && diag.causes.length === 0 && (
+            <div style={{ ...S.card, background: C.leafSoft, border: `2px solid ${GREEN}` }} data-testid="diag-healthy">
+              <div style={{ fontSize: 24, fontWeight: 900, color: GREEN }}>✅ 사진에서는 병해충이 보이지 않습니다</div>
+              <div style={{ marginTop: 6 }}>
+                잎·줄기·열매에 병 무늬·벌레·곰팡이가 보이지 않습니다. 지금은 약을 치지 않아도 됩니다.
+              </div>
+              <div style={{ marginTop: 8, fontSize: 16, color: C.sub }}>
+                물 주기·환기·온도부터 확인해 보시고, 며칠 뒤에도 이상해지면 문제가 보이는 부분을 밝은 곳에서 가까이 다시 찍어 주세요.
+              </div>
             </div>
           )}
           {diag.causes.map((c, ci) => {
@@ -1567,6 +1611,15 @@ export default function PhotoDoctorV2() {
             {diagSaved ? "✔ 일지에 남겼어요" : "📒 이 진단을 일지에 남기기"}
           </button>
           <PhotoButtons testid="diag-again" tone={C.amber} disabled={loading} onFile={(f) => void runDiagnose([f])} />
+          <a
+            href={kafNewsUrl(cur.crop, diag.causes[0]?.name)}
+            target="_blank"
+            rel="noreferrer"
+            data-testid="kaf-news"
+            style={{ ...S.subBtn, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", textDecoration: "none", color: GREEN, border: `2px solid ${GREEN}` }}
+          >
+            📰 이 병해 KAF뉴스 최신 대응법 &amp; 합법 영양제 보기
+          </a>
           <p style={{ fontSize: 13, color: C.sub, marginTop: 12 }}>
             사진 진단은 참고용입니다. 약은 {officialSource || "공식 등록 자료"}와 제조사 자료에 등록된 것만 보여 드립니다. 애매하면 농업기술센터에 물어보세요.
           </p>
@@ -2078,6 +2131,8 @@ export default function PhotoDoctorV2() {
             <div>
               {niceDate(saved.date)} · {saved.field}
               {saved.product ? ` · ${saved.product}` : ""}
+              {saved.dose ? ` · ${saved.dose}` : ""}
+              {saved.waterL ? ` · 물 ${Math.round(saved.waterL * 10) / 10}L` : ""}
               {saved.work ? ` · ${saved.work}` : ""}
             </div>
           </div>
@@ -2137,6 +2192,18 @@ export default function PhotoDoctorV2() {
               </div>
             ))}
 
+          {(saved.kind === "spray" || saved.kind === "diag") && (
+            <a
+              href={kafNewsUrl(saved.crop, saved.target)}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="kaf-news-saved"
+              style={{ ...S.subBtn, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", textDecoration: "none", color: GREEN, border: `2px solid ${GREEN}` }}
+            >
+              📰 이 병해 KAF뉴스 최신 대응법 &amp; 합법 영양제 보기
+            </a>
+          )}
+
           <button style={S.bigBtn} onClick={goHome}>
             처음으로
           </button>
@@ -2185,6 +2252,8 @@ export default function PhotoDoctorV2() {
                     <div>
                       💊 {e.product}
                       {e.moa ? ` [${e.moa}]` : ""}
+                      {e.dose ? ` · ${e.dose}` : ""}
+                      {e.waterL ? ` · 물 ${Math.round(e.waterL * 10) / 10}L` : ""}
                       {e.amount ? ` · ${e.amount}` : ""}
                       {e.target ? ` · ${e.target}` : ""}
                     </div>
@@ -2198,15 +2267,77 @@ export default function PhotoDoctorV2() {
                     </div>
                   )}
                   {e.memo && <div style={{ color: "#555" }}>{e.memo}</div>}
-                  <button
-                    onClick={() => void removeEntry(e.id)}
-                    style={{ border: "none", background: "none", color: "#b91c1c", fontSize: 15, padding: "6px 0" }}
-                  >
-                    지우기
-                  </button>
+                  {delId === e.id ? (
+                    <div style={{ marginTop: 6, padding: 10, borderRadius: 12, background: C.alertSoft }} data-testid="delete-confirm">
+                      <div style={{ fontWeight: 900, color: C.alert }}>이 기록을 지울까요? 지우면 되돌릴 수 없습니다.</div>
+                      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                        <button
+                          data-testid="delete-yes"
+                          onClick={() => {
+                            setDelId("");
+                            void removeEntry(e.id);
+                          }}
+                          style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", background: C.alert, color: "#fff", fontSize: 17, fontWeight: 900 }}
+                        >
+                          지우기
+                        </button>
+                        <button
+                          data-testid="delete-no"
+                          onClick={() => setDelId("")}
+                          style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "2px solid #cbd5e1", background: "#fff", color: "#111", fontSize: 17, fontWeight: 900 }}
+                        >
+                          그냥 두기
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setDelId(e.id)}
+                      style={{ border: "none", background: "none", color: "#b91c1c", fontSize: 15, padding: "6px 0" }}
+                    >
+                      지우기
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
+          <div style={{ ...S.card, background: "#f8fafc" }} data-testid="share-toggle">
+            <div style={{ fontSize: 17, fontWeight: 900 }}>농가 통계로 보내기: {share ? "켜짐" : "꺼짐"}</div>
+            <div style={{ fontSize: 15, color: C.sub, marginTop: 2 }}>
+              이름·전화번호·밭 이름은 보내지 않습니다. 지역(시·군)·작물·약 이름·약량·물량만 쌓여 "어떤 작물에 무엇을 얼마나 쳤는지" 자료가 됩니다.
+            </div>
+            <button
+              style={{ ...S.subBtn, fontSize: 16 }}
+              data-testid="share-switch"
+              onClick={() => {
+                const next = !share;
+                setSharePref(next);
+                setShare(next);
+                if (next) void flushJournal().then(() => setPendingShare(pendingCount()));
+                else setPendingShare(0);
+              }}
+            >
+              {share ? "이 휴대폰 기록은 통계로 보내지 않기" : "통계로 보내기 다시 켜기"}
+            </button>
+            {getAccount() && (
+              <button
+                style={{ ...S.subBtn, fontSize: 16 }}
+                data-testid="share-who"
+                onClick={() => {
+                  const next = !shareId;
+                  setIdOn(next);
+                  setShareId(next);
+                }}
+              >
+                {shareId ? "가입 농가로 함께 보내기: 켜짐 (이름·전화번호는 보내지 않음)" : "가입 농가로 함께 보내기 (선택 · 기본은 익명)"}
+              </button>
+            )}
+            {pendingShare > 0 && (
+              <div style={{ marginTop: 6, fontSize: 14, color: C.sub }}>
+                아직 못 보낸 기록 {pendingShare}건 — 신호가 잡히면 다시 보냅니다.
+              </div>
+            )}
+          </div>
           {entries.length > 0 && (
             <button style={S.subBtn} onClick={downloadCsv}>
               📄 영농일지 파일로 내려받기

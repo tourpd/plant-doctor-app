@@ -20,10 +20,20 @@ export type Entry = {
   moa?: string | null; // 작용기작 표시기호 (라벨에 적힌 그대로)
   ingredient?: string | null;
   target?: string | null; // 대상 병해충
-  amount?: string;
+  amount?: string; // 농민이 직접 적은 실제로 쓴 양 ("20리터 3통" 같은 말)
   phiDays?: number | null; // 수확 며칠 전까지 사용
   maxCount?: number | null; // 라벨의 사용 횟수 한도
   nextDate?: string | null; // 다음 방제 예정일
+  // ── 앱이 계산해서 남기는 값 (농민이 고쳐 적으면 그 값이 남는다) ──
+  dose?: string; // 밭 전체에 드는 약 (예: "298g")
+  waterL?: number | null; // 밭 전체에 드는 물 (L)
+  tankL?: number | null; // 그때 쓴 통 크기 (L)
+  tanks?: number | null; // 통 수 (소수 포함 · 20L 통 7.44통)
+  dilution?: string | null; // 라벨의 희석배수 (예: "500배")
+  area?: number | null; // 그때 밭 면적 (평)
+  region?: string; // 시·군 (통계용)
+  mode?: FarmMode; // 농사·텃밭·베란다
+  farmType?: FarmType; // 노지·시설하우스·스마트팜
 };
 
 export type FarmType = "노지" | "시설하우스" | "스마트팜";

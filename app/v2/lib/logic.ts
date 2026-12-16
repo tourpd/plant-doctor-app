@@ -535,7 +535,26 @@ export function weatherAdvice(days: WeatherDay[], field: Field): string[] {
 
 /** 영농일지 CSV (인증·출하 서류용) */
 export function toCsv(entries: Entry[]): string {
-  const head = ["날짜", "밭", "작물", "종류", "제품", "계통", "대상", "사용량", "메모"];
+  const head = [
+    "날짜",
+    "밭",
+    "작물",
+    "필지면적(평)",
+    "구분",
+    "제품",
+    "성분",
+    "계통",
+    "대상병해",
+    "희석배수",
+    "약량",
+    "물량(L)",
+    "통수",
+    "수확전일수",
+    "사용횟수한도",
+    "다음살포일",
+    "실제 쓴 양",
+    "메모",
+  ];
   const kindOf = (e: Entry) =>
     e.kind === "spray"
       ? e.category ?? kindName.spray
@@ -545,6 +564,8 @@ export function toCsv(entries: Entry[]): string {
           ? kindName.diag
           : kindName.growth;
   const kindName = { spray: "약·영양제", growth: "작물 사진", work: "작업", diag: "사진 진단" } as const;
+  const num = (v: number | null | undefined, digits = 2) =>
+    typeof v === "number" && Number.isFinite(v) ? String(Math.round(v * 10 ** digits) / 10 ** digits) : "";
   const esc = (v: string | null | undefined) =>
     `"${String(v ?? "").replace(/"/g, '""')}"`;
   const rows = [...entries]
@@ -554,15 +575,81 @@ export function toCsv(entries: Entry[]): string {
         e.date,
         e.field,
         e.crop,
+        num(e.area),
         kindOf(e),
         e.product,
+        e.ingredient,
         e.moa,
         e.target,
+        e.dilution,
+        e.dose,
+        num(e.waterL),
+        num(e.tanks),
+        num(e.phiDays, 0),
+        num(e.maxCount, 0),
+        e.nextDate,
         e.amount,
         e.memo,
       ]
         .map(esc)
         .join(",")
     );
-  return "﻿" + [head.map(esc).join(","), ...rows].join("\r\n");
+  return "\uFEFF" + [head.map(esc).join(","), ...rows].join("\r\n");
+}
+
+// ───── KAF뉴스 맞춤 기사 (병해충·재배법) ─────
+// 농약은 온라인 판매가 금지라 약을 파는 곳으로 보내지 않는다. 읽을 기사와 자사 영양제·유기농자재만 연결한다.
+const KAF_CROP_IDS: Record<string, string> = {
+  딸기: "greens",
+  토마토: "greens",
+  고추: "greens",
+  오이: "greens",
+  참외: "greens",
+  멜론: "greens",
+  수박: "greens",
+  호박: "greens",
+  파프리카: "greens",
+  가지: "greens",
+  사과: "fruit",
+  배: "fruit",
+  감귤: "fruit",
+  포도: "fruit",
+  복숭아: "fruit",
+  자두: "fruit",
+  매실: "fruit",
+  감: "fruit",
+  단감: "fruit",
+  대추: "fruit",
+  참다래: "fruit",
+  키위: "fruit",
+  배추: "field",
+  마늘: "field",
+  양파: "field",
+  무: "field",
+  양배추: "field",
+  당근: "field",
+  감자: "field",
+  고구마: "field",
+  벼: "rice",
+  콩: "rice",
+  팥: "rice",
+  보리: "rice",
+  밀: "rice",
+  상추: "greenhouse",
+  깻잎: "greenhouse",
+  시금치: "greenhouse",
+  부추: "greenhouse",
+  파: "greenhouse",
+};
+
+/** KAF뉴스에서 이 작물·병해의 최신 기사를 보는 주소 */
+export function kafNewsUrl(crop: string, target?: string | null): string {
+  const name = (crop ?? "").replace(/\s+/g, "");
+  // 긴 이름부터 맞춰 본다 (감자≠감, 파프리카≠파)
+  const key =
+    KAF_CROP_IDS[name] ? name : Object.keys(KAF_CROP_IDS).filter((k) => name.includes(k)).sort((a, b) => b.length - a.length)[0];
+  const q = new URLSearchParams({ topics: "pest" });
+  if (key) q.set("crops", KAF_CROP_IDS[key]);
+  void target; // 병명은 KAF뉴스 주소에서 받지 않는다 (작물 맞춤 기사만 보여 준다)
+  return `https://kafnews.co.kr/?${q.toString()}`;
 }
