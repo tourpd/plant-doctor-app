@@ -3,6 +3,7 @@
 // 숫자는 제조사 카탈로그에 적힌 그대로만 넣는다. 출처를 화면에 표시한다.
 import type { OfficialProduct, OfficialUse } from "./official";
 import { matchUseIndex } from "./logic";
+import { cleanProductKey, isPesticideCategory } from "./productKey";
 
 /** 작물·병해충이 표로 적힌 제품 (진자비골드·멸규니처럼) */
 type MakerRow = {
@@ -511,12 +512,16 @@ function toUses(e: MakerEntry, crop: string): OfficialUse[] {
 
 /** 제조사 자료에 있는 제품을 찾는다. 이름이 같거나 검색어가 이름의 일부일 때만 */
 export function findMakerProducts(rawName: string, crop = ""): OfficialProduct[] {
-  const q = norm(rawName);
+  // "도프 아미65 500ml"처럼 제조사명·용량이 붙어 와도 이름만 남겨 찾는다
+  const q = norm(cleanProductKey(rawName));
   if (q.length < 2) return [];
-  const out: OfficialProduct[] = [];
+  const out: (OfficialProduct & { _exact?: boolean })[] = [];
   for (const e of ENTRIES) {
-    const names = [e.name, ...e.aliases].map(norm);
-    if (!names.some((n) => n === q || n.includes(q))) continue;
+    const names = [e.name, ...e.aliases].map((n) => norm(cleanProductKey(n)));
+    const exact = names.some((n) => n === q);
+    if (!names.some((n) => n === q || n.includes(q) || q.includes(n))) continue;
+    // 농약(살충·살균·제초)은 이름이 정확히 같을 때만 붙인다 (PLS 안전)
+    if (isPesticideCategory(e.category) && !exact) continue;
     const uses = toUses(e, crop);
     const first = uses[0];
     out.push({
@@ -540,9 +545,12 @@ export function findMakerProducts(rawName: string, crop = ""): OfficialProduct[]
       },
       uses,
       my_use_index: 0,
+      ...(exact ? { _exact: true } : {}),
     });
   }
-  return out;
+  // 정리된 이름이 정확히 같은 제품을 먼저
+  out.sort((a, b) => Number(!!b._exact) - Number(!!a._exact));
+  return out.map(({ _exact: _e, ...p }) => p);
 }
 
 /** 병해충 이름의 핵심만 남긴다 ("진딧물류" → "진딧물", "응애류" → "응애") */

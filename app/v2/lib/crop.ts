@@ -69,3 +69,80 @@ export function similarCrops(regs: string[], mine: string): string[] {
     (reg) => !cropMatch(reg, mine) && m.some((x) => strip(reg).includes(x) || regCropNames(reg).some((r) => r.length > 1 && x.includes(r)))
   );
 }
+
+/** 작물마다 밭 칸에 붙이는 그림(이모지). 마늘은 🧄, 고추는 🌶️ — 이름과 그림이 다르게 나오지 않게 한다 */
+const CROP_EMOJI: Record<string, string> = {
+  마늘: "🧄",
+  고추: "🌶️",
+  풋고추: "🌶️",
+  청양고추: "🌶️",
+  홍고추: "🌶️",
+  건고추: "🌶️",
+  꽈리고추: "🌶️",
+  파프리카: "🫑",
+  피망: "🫑",
+  단고추: "🫑",
+  딸기: "🍓",
+  토마토: "🍅",
+  방울토마토: "🍅",
+  오이: "🥒",
+  가지: "🍆",
+  수박: "🍉",
+  참외: "🍈",
+  멜론: "🍈",
+  호박: "🎃",
+  애호박: "🎃",
+  단호박: "🎃",
+  감자: "🥔",
+  고구마: "🍠",
+  당근: "🥕",
+  양파: "🧅",
+  대파: "🌿",
+  쪽파: "🌿",
+  파: "🌿",
+  배추: "🥬",
+  양배추: "🥬",
+  상추: "🥬",
+  시금치: "🥬",
+  브로콜리: "🥦",
+  깻잎: "🌿",
+  부추: "🌿",
+  무: "🌱",
+  옥수수: "🌽",
+  벼: "🌾",
+  보리: "🌾",
+  밀: "🌾",
+  콩: "🫘",
+  팥: "🫘",
+  사과: "🍎",
+  배: "🍐",
+  감귤: "🍊",
+  귤: "🍊",
+  포도: "🍇",
+  복숭아: "🍑",
+  자두: "🍑",
+  매실: "🍑",
+  체리: "🍒",
+  대추: "🌰",
+  밤: "🌰",
+  참다래: "🥝",
+  키위: "🥝",
+  유자: "🍋",
+  인삼: "🌿",
+  도라지: "🌿",
+  장미: "🌹",
+};
+
+/** 작물 이름에 맞는 그림(이모지). 모르는 작물은 🌱 */
+export function cropEmoji(crop: string): string {
+  const c = strip(crop ?? "");
+  if (!c) return "🌱";
+  if (CROP_EMOJI[c]) return CROP_EMOJI[c];
+  for (const n of myCropNames(crop)) {
+    if (CROP_EMOJI[n]) return CROP_EMOJI[n];
+  }
+  // "홍산마늘"·"제주감귤"처럼 이름 안에 작물 이름이 들어 있는 경우 (긴 이름부터)
+  const keys = Object.keys(CROP_EMOJI).sort((a, b) => b.length - a.length);
+  const hit = keys.find((k) => c.includes(k));
+  return hit ? CROP_EMOJI[hit] : "🌱";
+}

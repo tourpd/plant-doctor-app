@@ -46,7 +46,7 @@ import {
   worksFor,
 } from "./lib/logic";
 import type { WeatherDay } from "./lib/logic";
-import { similarCrops } from "./lib/crop";
+import { cropEmoji, similarCrops } from "./lib/crop";
 import { flush as flushJournal, idOn, pendingCount, setShare as setSharePref, setIdOn, shareEntry, shareOn } from "./lib/journalShare";
 import { getAccount } from "./lib/account";
 
@@ -1278,6 +1278,7 @@ export default function PhotoDoctorV2() {
                     color: curName === f.name ? GREEN : "#fff",
                   }}
                 >
+                  <span aria-hidden="true" style={{ marginRight: 4 }}>{cropEmoji(f.crop)}</span>
                   {f.name}
                 </button>
               ))}
@@ -1289,7 +1290,10 @@ export default function PhotoDoctorV2() {
               <>
                 <div style={srOnly}>{fieldLine(cur)}</div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", marginTop: 12, alignItems: "center", fontWeight: 800 }} aria-hidden="true">
-                  <span style={{ fontSize: 26, fontWeight: 900 }}>{cur.crop}</span>
+                  <span style={{ fontSize: 26, fontWeight: 900 }}>
+                    <span style={{ marginRight: 4 }}>{cropEmoji(cur.crop)}</span>
+                    {cur.crop}
+                  </span>
                   {cur.area ? (
                     <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
                       <Icon name="field" size={20} />
@@ -1943,6 +1947,11 @@ export default function PhotoDoctorV2() {
           {!official && (label.need_more || label.uses.length === 0) && labelFiles.length < 2 && (
             <div style={S.card}>
               <b>{label.need_more ?? "사용법 표가 있는 면을 한 장 더 넣어 주세요"}</b>
+              {label.uses.length === 0 && label.product_name && (
+                <div style={{ fontSize: 15, color: C.sub, fontWeight: 700, marginTop: 6 }}>
+                  사용법을 아직 몰라도 괜찮아요. 제품 이름만으로도 아래 기록하기 단추에 남을 수 있습니다.
+                </div>
+              )}
               <PhotoButtons
                 testid="more"
                 disabled={loading}

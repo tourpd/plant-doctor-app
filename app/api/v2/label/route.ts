@@ -7,6 +7,7 @@ import { pickVariant } from "../../../v2/lib/official";
 import { findLearned, saveLearned } from "../../../v2/lib/learned";
 import { findOfficial, officialSource, withTox } from "../../../v2/lib/officialFetch";
 import { errCode, errDetail, isSpendLimit, safeJsonParse } from "../../../v2/lib/aiUtil";
+import { cleanProductKey, isPesticideCategory } from "../../../v2/lib/productKey";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -191,15 +192,41 @@ export async function POST(req: Request) {
     if (name) {
       const found = await findOfficial(name, crop);
       if (found.ok && found.products.length > 0) {
-        // 이름이 똑같은 제품만 쓴다 (비슷한 이름의 다른 제품을 잘못 붙이지 않게)
-        const key = name.replace(/\s+/g, "");
-        const exact = found.products.filter((p) => p.product_name.replace(/\s+/g, "") === key);
-        if (exact.length > 0) {
+        // 비교 전에 띄어쓰기·용량(500ml·1L·20kg…)·제조사명(도프·㈜·(주)…)을 뗀다
+        const key = cleanProductKey(name, parsed.maker);
+        const keyOf = (p: { product_name: string; maker?: string | null }) => cleanProductKey(p.product_name, p.maker);
+        // 1) 정리된 이름이 정확히 같은 제품
+        let matched = key.length >= 2 ? found.products.filter((p) => keyOf(p) === key) : [];
+        // 2) 비농약(제조사 자료·영양제·비료·유기농업자재)은 이름 포함까지 허용하되, 후보가 뚜렷할 때만.
+        //    농약(살충·살균·제초)은 이름이 정확히 같을 때만 붙인다 (PLS 안전)
+        if (matched.length === 0 && key.length >= 2) {
+          const nonPesticide = found.products.filter(
+            (p) => !isPesticideCategory(p.category) && (!!p.source_label || /유기농업자재|비료|영양제/.test(p.category))
+          );
+          const loose = nonPesticide.filter((p) => {
+            const pk = keyOf(p);
+            return pk.length >= 2 && (pk.includes(key) || key.includes(pk));
+          });
+          if (loose.length > 0) {
+            const names = Array.from(new Set(loose.map(keyOf)));
+            if (names.length === 1) {
+              // 같은 제품의 제형 차이만 남았으면 한 제품으로 본다
+              matched = loose;
+            } else {
+              // 검색어가 후보 이름을 품고 있으면(예: "아미65를 주면" 같은 긴 이름) 가장 긴 후보 하나만
+              const contained = names.filter((n) => key.includes(n)).sort((a, b) => b.length - a.length);
+              if (contained.length > 0 && (contained.length === 1 || contained[0].length > contained[1].length)) {
+                matched = loose.filter((p) => keyOf(p) === contained[0]);
+              }
+            }
+          }
+        }
+        if (matched.length > 0) {
           const hint = [name, parsed.ingredient ?? "", parsed.maker ?? ""].join(" ");
           return NextResponse.json({
             ok: true,
             label: parsed,
-            official: { source: found.source ?? officialSource(), products: await withTox(exact.slice(0, 12)), picked: pickVariant(exact, hint) },
+            official: { source: found.source ?? officialSource(), products: await withTox(matched.slice(0, 12)), picked: pickVariant(matched, hint) },
           });
         }
       }

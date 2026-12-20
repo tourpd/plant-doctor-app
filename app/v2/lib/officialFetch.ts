@@ -2,6 +2,7 @@
 // 농식품 빅데이터 클라우드의 "병해충별 자재 정보"를 상표명으로 찾는다.
 // 인증키는 Vercel 환경변수 MAFRA_API_KEY 에만 둔다. PSIS_API_KEY가 있으면 PSIS(농촌진흥청 전체 등록부)를 먼저 쓴다.
 import { findMakerForTarget, findMakerProducts } from "./makerProducts";
+import { cleanProductKey, isPesticideCategory } from "./productKey";
 import { findLearned, logMiss } from "./learned";
 import { matchUseIndex } from "./logic";
 import { OFFICIAL_SOURCE, rowsToProducts } from "./official";
@@ -96,7 +97,8 @@ export function sourceOfName(name: string): string {
 /** 상표명(일부만 넣어도 됨)으로 공식 등록 제품을 찾는다 */
 export async function findOfficial(rawName: string, crop = ""): Promise<OfficialResult> {
   // 영양제·비료처럼 공식 등록 자료에 없는 제품은 제조사 자료에서 먼저 찾는다 (열쇠가 없어도 된다)
-  const maker = findMakerProducts(cleanName(rawName), crop);
+  // "도프 아미65 500ml"처럼 용량·제조사명이 붙어 와도 이름만 남긴 열쇠로 찾는다
+  const maker = findMakerProducts(cleanProductKey(rawName), crop);
   if (maker.length > 0) return { ok: true, products: maker };
   if (!hasOfficialKey()) return { ok: false, code: "no-key" };
   const name = cleanName(rawName).replace(/\s+/g, "");
@@ -106,6 +108,9 @@ export async function findOfficial(rawName: string, crop = ""): Promise<Official
     // 띄어 쓴 상표("싹쓰리충 골드")는 붙여 쓴 말로는 안 나오므로 원래 띄어쓰기로 한 번 더 찾는다
     const spaced = cleanName(rawName).replace(/\s+/g, " ");
     if (rows.length === 0 && spaced !== name) rows = await fetchRows(spaced);
+    // "다이센엠45 500g"처럼 용량·제조사명이 붙어 와도 그 이름이 나오도록 한 번 더
+    const qKey = cleanProductKey(rawName);
+    if (rows.length === 0 && qKey.length >= 2 && qKey !== name && qKey !== spaced.replace(/\s+/g, "")) rows = await fetchRows(qKey);
     const products = rowsToProducts(rows, crop);
     if (products.length === 0) {
       // 나라 자료에 없는 비료·영양제·농자재: 누가 뒷면을 한 번 찍어 둔 제품이면 그 내용을 쓴다. 없으면 '못 찾은 이름' 장부에 적는다
@@ -114,9 +119,19 @@ export async function findOfficial(rawName: string, crop = ""): Promise<Official
       await logMiss(cleanName(rawName), crop);
       return { ok: true, products: [] };
     }
-    // 이름이 똑같은 제품을 먼저
-    const same = (p: OfficialProduct) => p.product_name.replace(/\s+/g, "") === name;
-    products.sort((a, b) => Number(same(b)) - Number(same(a)));
+    // 이름이 똑같은 제품을 먼저 (용량·제조사명·띄어쓰기를 뗀 열쇠로 비교)
+    const same = (p: OfficialProduct) => {
+      const pk = cleanProductKey(p.product_name, p.maker);
+      return pk === qKey;
+    };
+    // 농약은 여기서 더 느슨하게 붙이지 않는다. 비농약(영양제·비료·유기농업자재)만
+    // 정리된 이름이 서로를 포함할 때 앞쪽으로 올린다 (후보가 여럿이면 화면에서 고른다)
+    const near = (p: OfficialProduct) => {
+      if (isPesticideCategory(p.category)) return false;
+      const pk = cleanProductKey(p.product_name, p.maker);
+      return pk.length >= 2 && qKey.length >= 2 && (pk.includes(qKey) || qKey.includes(pk));
+    };
+    products.sort((a, b) => Number(same(b)) - Number(same(a)) || Number(near(b)) - Number(near(a)));
     return { ok: true, products, source: [sourceOfName(name), sourceOfName(spaced)].find((x) => x !== officialSource()) ?? officialSource() };
   } catch (e) {
     const msg = String((e as { message?: string })?.message ?? e);
