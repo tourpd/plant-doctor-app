@@ -4,9 +4,16 @@
 import type { OfficialProduct, OfficialUse } from "./official";
 import { matchUseIndex } from "./logic";
 import { cleanProductKey, isPesticideCategory } from "./productKey";
+import { DOF_CATALOG } from "./makerCatalog/dof";
+import { JAGRO_CATALOG } from "./makerCatalog/jagro";
+import { KOREAAGRO_CATALOG } from "./makerCatalog/koreaagro";
+import { HUBAS_CATALOG } from "./makerCatalog/hubas";
+import { KORAGRI_CATALOG } from "./makerCatalog/koragri";
+import { HUBIOM_CATALOG } from "./makerCatalog/hubiom";
+import { SHOP_CATALOG } from "./makerCatalog/shop";
 
 /** 작물·병해충이 표로 적힌 제품 (진자비골드·멸규니처럼) */
-type MakerRow = {
+export type MakerRow = {
   crop: string;
   target: string;
   dilution_x: number;
@@ -15,7 +22,7 @@ type MakerRow = {
 };
 
 /** 주는 방법만 적힌 제품 (영양제처럼) */
-type MakerUse = {
+export type MakerUse = {
   way: string;
   dilution_x: number | null;
   per_10a_amount: number | null;
@@ -25,7 +32,7 @@ type MakerUse = {
   spray_l_per_10a?: number; // 10a당 뿌리는 희석액 양
 };
 
-type MakerEntry = {
+export type MakerEntry = {
   name: string;
   aliases: string[]; // 사진·말로 넣을 때 나올 수 있는 다른 표기
   maker: string;
@@ -39,7 +46,7 @@ type MakerEntry = {
   caution: string;
 };
 
-const ENTRIES: MakerEntry[] = [
+const BASE_ENTRIES: MakerEntry[] = [
   {
     name: "아미65",
     aliases: ["아미 65", "아미육오", "아미육십오", "ami65", "ami 65"],
@@ -449,7 +456,7 @@ const ENTRIES: MakerEntry[] = [
   {
     name: "멀티피드 부스터",
     powder: true,
-    aliases: ["멀티피드부스터", "멀티피드", "부스터"],
+    aliases: ["멀티피드부스터", "부스터"],
     maker: "㈜한국농자재(수입·판매)",
     category: "비료",
     ingredient: "4종 복합비료(엽면시비 전용)",
@@ -460,6 +467,19 @@ const ENTRIES: MakerEntry[] = [
     ],
     caution: "작물의 생육 상태에 따라 양을 가감하세요 · 쓰고 남은 비료는 밀봉해 그늘진 곳에 두세요",
   },
+];
+
+// 2026-12-20: 공식 홈페이지·공식 공시·자사몰 상세에서 확인한 제조사 제품을 더한다.
+// 도프(45) · 제이아그로(61) · 코리아아그로(129) · 휴바스코리아(31) · 한국농자재(9) · 휴바이옴(1) · 자사몰(2)
+const ENTRIES: MakerEntry[] = [
+  ...BASE_ENTRIES,
+  ...DOF_CATALOG,
+  ...JAGRO_CATALOG,
+  ...KOREAAGRO_CATALOG,
+  ...HUBAS_CATALOG,
+  ...KORAGRI_CATALOG,
+  ...HUBIOM_CATALOG,
+  ...SHOP_CATALOG,
 ];
 
 const norm = (v: string): string => v.replace(/\s+/g, "").toLowerCase();

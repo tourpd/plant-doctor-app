@@ -247,6 +247,37 @@ function fieldLine(f: Field): string {
     .join(" · ");
 }
 
+/** 뒤면 사용법 표 촬영 안내 카드 (2026-12-20 대표님 지시) — 공식·제조사 자료에 없는 제품이거나 내 작물 사용법이 없을 때 */
+function BackLabelGuide(props: {
+  known: boolean;
+  numbersOnly?: boolean;
+  canRecordOnly: boolean;
+  loading?: boolean;
+  onFile: (f: File) => void;
+}) {
+  return (
+    <div style={{ ...S.card, border: `2px solid ${GREEN}` }} data-testid="back-label-guide">
+      <div style={{ fontSize: 22, fontWeight: 900, color: GREEN, display: "flex", alignItems: "center", gap: 8, lineHeight: 1.3 }}>
+        <Icon name="camera" size={26} color={GREEN} />
+        <span>뒷면 사용법 표를 한 번만 찍어 주세요</span>
+      </div>
+      <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.5, marginTop: 8 }}>
+        {props.numbersOnly
+          ? "공식·제조사 자료에 이 제품의 사용량 숫자가 아직 없습니다. 뒷면의 사용법 표를 한 번만 찍어 주시면, 저장해 두었다가 다음부터는(다른 농가도) 앞면만 찍어도 바로 사용법이 나옵니다."
+          : props.known
+            ? "공식 등록표에 이 작물의 사용법이 아직 없습니다. 뒷면의 사용법 표를 한 번만 찍어 주시면, 저장해 두었다가 다음부터는(다른 농가도) 앞면만 찍어도 바로 사용법이 나옵니다."
+            : "공식 등록표에 아직 없는 제품(영양제·비료 등)입니다. 뒷면의 사용법 표를 한 번만 찍어 주시면, 저장해 두었다가 다음부터는(다른 농가도) 앞면만 찍어도 바로 사용법이 나옵니다."}
+      </div>
+      {props.canRecordOnly && (
+        <div style={{ fontSize: 15, color: C.sub, fontWeight: 700, marginTop: 8 }}>
+          사용법을 아직 몰라도 아래 <b>기록하기</b> 단추로 제품 이름만 먼저 일지에 남길 수 있습니다.
+        </div>
+      )}
+      <PhotoButtons testid="more" disabled={props.loading} onFile={props.onFile} />
+    </div>
+  );
+}
+
 /** 사진 찍기 + 앨범에서 고르기 두 버튼 */
 function PhotoButtons(props: {
   onFile: (f: File) => void;
@@ -903,6 +934,12 @@ export default function PhotoDoctorV2() {
       </div>
     </>
   );
+
+  const needBackGuide = label
+    ? official
+      ? offLabel || (!!chosenUse && dose.length === 0)
+      : Boolean(label.need_more) || label.uses.length === 0 || offLabel || (label.uses.length > 0 && !chosenUse && myUsesAll.length === 0)
+    : false;
 
   async function saveSpray() {
     if (!label || !cur) return;
@@ -1944,26 +1981,14 @@ export default function PhotoDoctorV2() {
             </details>
           )}
 
-          {!official && (label.need_more || label.uses.length === 0) && labelFiles.length < 2 && (
-            <div style={S.card}>
-              <b>{label.need_more ?? "사용법 표가 있는 면을 한 장 더 넣어 주세요"}</b>
-              {label.uses.length === 0 && label.product_name && (
-                <div style={{ fontSize: 15, color: C.sub, fontWeight: 700, marginTop: 6 }}>
-                  사용법을 아직 몰라도 괜찮아요. 제품 이름만으로도 아래 기록하기 단추에 남을 수 있습니다.
-                </div>
-              )}
-              <PhotoButtons
-                testid="more"
-                disabled={loading}
-                onFile={(f) => void readLabel(labelFiles[0] ? [labelFiles[0], f] : [f], true)}
-              />
-            </div>
-          )}
-          {official && (offLabel || (chosenUse && dose.length === 0)) && (
-            <div style={S.card}>
-              <b>라벨 뒷면의 사용법 표를 한 장 찍으면 라벨에 적힌 대로 다시 알려 드려요</b>
-              <PhotoButtons testid="more" disabled={loading} onFile={(f) => void readLabel([f], true)} />
-            </div>
+          {needBackGuide && (
+            <BackLabelGuide
+              known={!!official}
+              numbersOnly={!!official && !!chosenUse && dose.length === 0}
+              canRecordOnly={label.uses.length === 0 || !chosenUse}
+              loading={loading}
+              onFile={(f) => void readLabel(official ? [f] : labelFiles[0] ? [labelFiles[0], f] : [f], true)}
+            />
           )}
 
           {label.readable && (label.category === "비료" || label.category === "영양제") && curMode !== "베란다" && (
