@@ -15,7 +15,8 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: "#0F4D2E" };
+// viewportFit: cover — env(safe-area-inset-bottom)이 동작해 맨 아래 버튼이 안드로이드 3버튼 내비게이션 바에 가리지 않는다
+export const viewport: Viewport = { themeColor: "#0F4D2E", viewportFit: "cover" };
 
 export default function FarmDiaryLayout({ children }: { children: React.ReactNode }) {
   return children;

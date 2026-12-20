@@ -484,6 +484,16 @@ const ENTRIES: MakerEntry[] = [
 
 const norm = (v: string): string => v.replace(/\s+/g, "").toLowerCase();
 
+/**
+ * 원인→농자재 매핑(causeMaterials.ts)이 카탈로그 원문(성분·사용법·주의·출처)을 그대로 읽을 때 쓴다.
+ * 이름이 정확히 같은 제품만 돌려준다 (없는 제품을 만들어 내지 않는다).
+ */
+export function getMakerEntry(name: string): MakerEntry | null {
+  const q = norm(name);
+  if (!q) return null;
+  return ENTRIES.find((e) => norm(e.name) === q) ?? null;
+}
+
 function toUses(e: MakerEntry, crop: string): OfficialUse[] {
   if (e.rows && e.rows.length > 0) {
     const uses: OfficialUse[] = e.rows.map((r) => ({

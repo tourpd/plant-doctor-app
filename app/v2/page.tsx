@@ -111,11 +111,31 @@ type SpeechRec = {
 type Mode = "home" | "field" | "pick" | "label" | "record" | "saved" | "growth" | "work" | "diary" | "diag";
 
 /** 사진 진단 결과 (원인마다 내 작물에 등록된 약이 붙어 온다) */
+/** 환경·생리장해·영양결핍 원인에 붙는 비농약 농자재(영양·생육 보조) 추천 */
+type MaterialRx = {
+  for_cause: string;
+  type: string;
+  name: string;
+  maker: string;
+  ingredient: string;
+  dilution: string | null;
+  usage: string;
+  volume_10a: string | null;
+  timing: string;
+  caution: string;
+  source: string;
+  legal_note?: string;
+  shop_url?: string;
+};
 type DiagCause = {
   name: string;
   kind: "병해" | "해충" | "생리장해" | "환경";
   confidence: number;
   why: string;
+  how_to_tell?: string;
+  field_check?: string;
+  material_rx?: MaterialRx[];
+  material_notice?: string | null;
   rx: { ok: boolean; code: string | null; target: string | null; total?: number; moa_groups?: number; products: Label[] } | null;
 };
 type Diagnosis = {
@@ -128,6 +148,11 @@ type Diagnosis = {
   now: string[];
   dont: string[];
   check: string[];
+  field_checks?: string[];
+  prescription_state?: "ok" | "check_first" | "crop_mismatch" | "retake";
+  materialRx?: MaterialRx[];
+  material_rx?: MaterialRx[];
+  material_notices?: { for_cause: string; notice: string }[];
 };
 
 const GREEN = "#1f6b3b";
@@ -144,7 +169,8 @@ const S: Record<string, CSSProperties> = {
   wrap: {
     maxWidth: 560,
     margin: "0 auto",
-    padding: "16px 14px 80px",
+    // 안드로이드 3버튼 내비게이션·아이폰 홈 인디케이터에 맨 아래 버튼이 가리지 않게
+    padding: "calc(16px + env(safe-area-inset-top, 0px)) 14px calc(96px + env(safe-area-inset-bottom, 0px))",
     fontSize: 18,
     lineHeight: 1.5,
     color: C.ink,
@@ -1136,6 +1162,10 @@ export default function PhotoDoctorV2() {
     </div>
   );
 
+  // 비농약 농자재 추천 (환경·생리장해·영양결핍 원인) — 새 응답(materialRx)과 옛 응답(material_rx) 둘 다 읽는다
+  const diagMaterial: MaterialRx[] = diag?.materialRx ?? diag?.material_rx ?? [];
+  const diagNotices = diag?.material_notices ?? [];
+
   return (
     <main className="pd2" style={S.wrap}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -1613,6 +1643,14 @@ export default function PhotoDoctorV2() {
               </div>
             </div>
           )}
+          {diag.readable && diag.prescription_state === "check_first" && (
+            <div style={{ ...S.warn, background: C.amberSoft, border: `2px solid ${C.amber}` }} data-testid="diag-check-first">
+              <div style={{ fontWeight: 900 }}>⏳ 아직 확정 전입니다 — 먼저 10초만 확인해 주세요</div>
+              <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>
+                두 후보의 가능성이 비슷하거나 확신이 낮아 지금은 약·자재 추천을 접었습니다. 아래 &apos;10초 현장 확인&apos;을 해 보고 같은 자리를 다시 찍어 주세요.
+              </div>
+            </div>
+          )}
           {diag.causes.map((c, ci) => {
             const pest = c.kind === "병해" || c.kind === "해충";
             // 지난번과 같은 계통은 아래로 (내성 방지)
@@ -1634,6 +1672,17 @@ export default function PhotoDoctorV2() {
                 <Meter value={c.confidence} color={ci === 0 ? C.amber : C.sub} />
                 <span style={srOnly}>{c.confidence}%</span>
                 {c.why && <div style={{ marginTop: 6, fontSize: 16, color: C.sub }}>{c.why}</div>}
+                {c.how_to_tell && (
+                  <div style={{ marginTop: 8, fontSize: 15, fontWeight: 700 }} data-testid={`how-to-tell-${ci}`}>
+                    <span style={{ color: C.sub }}>구별법 · </span>
+                    {c.how_to_tell}
+                  </div>
+                )}
+                {c.field_check && (
+                  <div style={{ marginTop: 4, fontSize: 15, fontWeight: 800, color: C.amber }} data-testid={`field-check-${ci}`}>
+                    ⏱ 10초 확인 · {c.field_check}
+                  </div>
+                )}
                 {pest && c.rx && rx.length > 0 && (
                   <div style={{ marginTop: 10 }}>
                     <div style={{ fontWeight: 900, color: GREEN, display: "flex", alignItems: "center", gap: 6 }}>
@@ -1708,6 +1757,25 @@ export default function PhotoDoctorV2() {
               </div>
             );
           })}
+          {diag.readable && (diag.field_checks?.length ?? 0) > 0 && (
+            <div style={{ ...S.card, background: C.amberSoft, boxShadow: "none" }} data-testid="diag-field-checks">
+              <div style={{ fontWeight: 900, color: C.amber, display: "flex", alignItems: "center", gap: 6 }}>
+                <Icon name="question" size={22} color={C.amber} />
+                <span>10초 현장 확인</span>
+              </div>
+              <div style={{ fontSize: 14, color: C.sub, fontWeight: 700, marginTop: 2 }}>
+                사진으로 못 가리는 것은 손으로 10초면 가립니다.
+              </div>
+              {(diag.field_checks ?? []).map((x, i) => (
+                <div key={i} style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "flex-start" }}>
+                  <span style={{ width: 26, height: 26, borderRadius: 13, background: C.amber, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontWeight: 900 }}>
+                    {i + 1}
+                  </span>
+                  <span style={{ fontWeight: 700 }}>{x}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {(
             [
               ["✅ 지금 할 일", diag.now, "check", GREEN, C.leafSoft],
@@ -1728,6 +1796,48 @@ export default function PhotoDoctorV2() {
                 ))}
               </div>
             ) : null
+          )}
+          {diagMaterial.length > 0 && (
+            <div style={{ ...S.card, border: `2px solid ${GREEN}` }} data-testid="material-rx">
+              <div style={{ fontWeight: 900, color: GREEN, display: "flex", alignItems: "center", gap: 6, fontSize: 20 }}>
+                <Icon name="sprout" size={24} color={GREEN} />
+                <span>함께 참고할 농자재 (비농약 · 생육 보조)</span>
+              </div>
+              <div style={{ fontSize: 14, color: C.sub, fontWeight: 700, marginTop: 4 }}>
+                법적 농약이 아닙니다. 포장 라벨의 성분·사용량을 꼭 확인하고 쓰세요.
+              </div>
+              {diagNotices.map((n, i) => (
+                <div key={`${n.for_cause}-${i}`} style={{ marginTop: 8, padding: "8px 10px", borderRadius: 12, background: C.amberSoft, fontSize: 15, fontWeight: 700 }}>
+                  <b>{n.for_cause}</b> · {n.notice}
+                </div>
+              ))}
+              {diagMaterial.map((m, i) => (
+                <div
+                  key={`${m.name}-${i}`}
+                  data-testid={`material-${i}`}
+                  style={{ marginTop: 10, paddingTop: i === 0 ? 0 : 10, borderTop: i === 0 ? "none" : `1px solid ${C.line}` }}
+                >
+                  <div style={{ fontSize: 14, fontWeight: 800, color: C.sub }}>
+                    {m.for_cause} · {m.type}
+                  </div>
+                  <div style={{ fontSize: 21, fontWeight: 900 }}>
+                    {m.name} <span style={{ fontSize: 14, fontWeight: 700, color: C.sub }}>{m.maker}</span>
+                  </div>
+                  {m.ingredient && <div style={{ fontSize: 15, marginTop: 2 }}>성분: {m.ingredient}</div>}
+                  {m.dilution && <div style={{ fontSize: 16, fontWeight: 800, color: C.dose, marginTop: 2 }}>희석: {m.dilution}</div>}
+                  {m.usage && <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>사용법: {m.usage}</div>}
+                  {m.volume_10a && <div style={{ fontSize: 14 }}>면적당: {m.volume_10a}</div>}
+                  {m.caution && <div style={{ fontSize: 14, fontWeight: 700, color: C.alert, marginTop: 2 }}>주의: {m.caution}</div>}
+                  <div style={{ fontSize: 13, color: C.sub, marginTop: 2 }}>출처: {m.source}</div>
+                  <div style={{ fontSize: 13, color: C.sub }}>{m.legal_note ?? "영양·생육 보조 자재 (법적 농약 아님)"}</div>
+                  {m.shop_url && (
+                    <a href={m.shop_url} target="_blank" rel="noreferrer" style={{ ...S.linkBtn, minHeight: 46, fontSize: 16, marginTop: 8 }}>
+                      한국농수산TV 몰에서 보기
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
           <button style={S.bigBtn} data-testid="diag-save" disabled={diagSaved} onClick={() => void saveDiag()}>
             {diagSaved ? "✔ 일지에 남겼어요" : "📒 이 진단을 일지에 남기기"}
