@@ -1,75 +1,114 @@
-import { NextResponse } from "next/server";
-import OpenAI from "openai";
+import { NextResponse } from 'next/server';
+import OpenAI from 'openai';
 
-export const runtime = "nodejs";
+import { db, storage } from '@/lib/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+
+export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
   try {
     const formData = await req.formData();
-    const image = formData.get("image") as File | null;
+    const image = formData.get('image') as File;
+    const crop = (formData.get('crop') as string) || '미상';
+    const province = (formData.get('province') as string) || '미상';
+    const city = (formData.get('city') as string) || '미상';
 
     if (!image) {
-      return NextResponse.json(
-        { ok: false, error: "사진이 없습니다." },
-        { status: 400 }
-      );
+      return NextResponse.json({ ok: false, error: '사진이 없습니다.' }, { status: 400 });
     }
 
+    // 1️⃣ 이미지 Storage에 저장
     const buffer = Buffer.from(await image.arrayBuffer());
-    const base64 = buffer.toString("base64");
+    const filename = `${Date.now()}_${image.name || 'image.jpg'}`;
+    const imageRef = ref(storage, `uploads/${filename}`);
+    await uploadBytes(imageRef, buffer, {
+      contentType: image.type || 'image/jpeg',
+    });
+    const imageUrl = await getDownloadURL(imageRef);
 
-    const openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY!,
+    // 2️⃣ OpenAI Vision 분석 요청
+    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY! });
+
+    let analysisNotes = '';
+    try {
+      const response = await openai.chat.completions.create({
+        model: 'gpt-4o',
+        messages: [
+          {
+            role: 'system',
+            content: `
+당신은 식물병 전문가입니다. 사용자가 업로드한 작물 사진과 지역 정보를 참고하여 다음 조건에 따라 진단하세요:
+
+[진단 조건]
+1. 사진을 기반으로 병해, 생리장해, 해충, 환경 스트레스 중 가장 가능성 높은 원인을 제시하세요.
+2. 판단 근거를 구체적으로 설명하세요 (잎의 모양, 색, 반점, 기형 등).
+3. 아래 구조로 결과를 출력하세요:
+
+👀 관찰 결과
+🌾 작물: ${crop} / 지역: ${province} ${city}
+- 관찰 특징 1
+- 관찰 특징 2
+
+💡 원인 가능성
+질병명A (80%) - 설명
+질병명B (20%) - 설명
+
+📌 최종 판단
+[가장 가능성 높은 원인]이 의심됩니다.
+
+✅ 지금 해야 할 것
+- 조치 1
+- 조치 2
+
+⛔ 하지 말 것
+- 조치 1
+
+🔍 반드시 확인
+- 확인사항 1
+- 확인사항 2
+
+👉 이 진단은 참고용입니다. 농업기술센터 상담을 권장합니다.
+            `,
+          },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: '작물 진단을 시작해 주세요. 병해, 해충, 생리장해 등을 판단해주세요.' },
+              { type: 'image_url', image_url: { url: imageUrl } },
+            ] as any,
+          },
+        ],
+        max_tokens: 1500,
+      });
+
+      analysisNotes = response.choices[0]?.message?.content || '분석 결과를 불러오지 못했습니다.';
+    } catch (err) {
+      console.error('❌ OpenAI 분석 실패:', err);
+      analysisNotes = '분석 실패: OpenAI Vision 응답 오류';
+    }
+
+    // 3️⃣ Firestore 기록 저장 (진단 실패 포함)
+    await addDoc(collection(db, 'diagnosis_records'), {
+      imageUrl,
+      crop,
+      province,
+      city,
+      analysisNotes,
+      createdAt: serverTimestamp(),
     });
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      temperature: 0.4,
-      messages: [
-        {
-          role: "system",
-          content: `
-너는 한국 농민 옆에서 함께 작물을 보고 설명해주는 농업 전문가다.
-
-[규칙]
-- 병명은 단정하지 말고 가능성으로 설명한다
-- 전문용어는 최대한 풀어서 설명한다
-- 농민 말투로 말한다
-- "지금 이렇게 해보세요" 중심으로 안내한다
-- 이 안내는 참고용이며 최종 판단은 농민 책임임을 명확히 한다
-
-출력은 자연어 문단으로만 작성한다.
-          `,
-        },
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: "이 사진을 보고 농민에게 현재 상황과 조치 방법을 설명해줘",
-            },
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:image/jpeg;base64,${base64}`,
-              },
-            },
-          ],
-        },
-      ],
-    });
-
+    // 4️⃣ 클라이언트 응답
     return NextResponse.json({
       ok: true,
-      text: completion.choices[0].message.content,
-      disclaimer:
-        "이 안내는 참고용이며, 최종 판단과 조치는 농민 본인의 책임입니다.",
+      imageUrl,
+      analysis_notes: analysisNotes,
     });
-  } catch (e) {
-    console.error("AI 진단 실패:", e);
-    return NextResponse.json(
-      { ok: false, error: "AI 진단 실패" },
-      { status: 500 }
-    );
-  }
+
+  } catch (e: any) {
+  console.error('❌ 전체 진단 실패:', e);
+  return NextResponse.json({ ok: false, error: e?.message || '서버 오류 발생' }, { status: 500 });
+}
+
 }

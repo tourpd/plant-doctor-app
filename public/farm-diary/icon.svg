@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0F4D2E"/><circle cx="256" cy="180" r="104" fill="#FFC93C"/><g transform="translate(0,4)">
+<path d="M256 250 C255 222 256 200 259 178" stroke="#1F7A3E" stroke-width="15" stroke-linecap="round" fill="none"/>
+<path d="M256 214 C214 218 176 196 168 156 C210 148 248 170 256 214Z" fill="#4CC36B"/>
+<path d="M259 182 C272 136 316 112 356 122 C352 166 306 194 259 182Z" fill="#2E9E4F"/></g><path d="M150 262 Q256 236 362 262" stroke="#8B5A2B" stroke-width="14" stroke-linecap="round" fill="none"/>
+<text x="256" y="340" text-anchor="middle" font-family="Noto Sans CJK KR" font-weight="700" font-size="46" fill="#FFC93C" letter-spacing="2">포토닥터</text>
+<text x="256" y="420" text-anchor="middle" font-family="Noto Sans CJK KR" font-weight="900" font-size="82" fill="#FFFFFF">농사일지</text></svg>
