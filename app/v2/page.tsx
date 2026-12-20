@@ -23,7 +23,7 @@ import { AccountCard } from "./ui/AccountCard";
 import { scheduleReminder, testPush } from "./lib/push";
 import type { PushState } from "./lib/push";
 import { prepareImageForUpload, SERVER_LIMIT } from "../../lib/clientImage";
-import { C, Icon, Meter, SafetyTiles, TankDose, TankRow, WeatherStrip, rigIcon, srOnly } from "./ui/graphics";
+import { C, Icon, Meter, MixBox, SafetyTiles, TankDose, TankPicker, TankRow, WeatherStrip, rigIcon, srOnly } from "./ui/graphics";
 import type { Entry, FarmMode, FarmType, Field, Rig } from "./lib/store";
 import { nearestRegion, searchRegions } from "./lib/regions";
 import type { Region } from "./lib/regions";
@@ -37,8 +37,11 @@ import {
   rotationWarning,
   rigLabel,
   rigsOf,
+  smartTankL,
   sprayCount,
   sprayPlan,
+  sprayerLabel,
+  tankLabel,
   tankOptions,
   toCsv,
   today,
@@ -46,6 +49,7 @@ import {
   worksFor,
 } from "./lib/logic";
 import type { WeatherDay } from "./lib/logic";
+import { checkMix } from "./lib/mixCheck";
 import { cropEmoji, similarCrops } from "./lib/crop";
 import { flush as flushJournal, idOn, pendingCount, setShare as setSharePref, setIdOn, shareEntry, shareOn } from "./lib/journalShare";
 import { getAccount } from "./lib/account";
@@ -88,6 +92,9 @@ type Label = {
   variant?: string; // 같은 상표의 여러 제형을 구분하는 말
   npk?: { n: number; p: number; k: number } | null; // 비료 성분 %
   net_kg?: number | null; // 한 포대·병 kg
+  powder?: boolean; // 가루 제품이면 약량을 g·kg으로 보여 준다 (제조사 자료)
+  mix?: string | null; // 제품에 따로 적힌 혼용 표시 (있으면)
+  note?: string | null; // 제품 비고 글 (있으면)
 };
 
 /** 브라우저 음성 인식 (크롬·삼성 인터넷). 없는 브라우저도 있다 */
@@ -230,6 +237,26 @@ function chip(on: boolean): CSSProperties {
 
 function modeOf(f: Field | null | undefined): FarmMode {
   return f?.mode ?? "농사";
+}
+
+// 마지막으로 고른 통 크기 (밭마다 localStorage에 기억)
+const tankPrefKey = (field: string) => `pd2_tank_l:${field}`;
+function readTankPref(field: string): number | null {
+  if (typeof window === "undefined" || !field) return null;
+  try {
+    const v = Number(window.localStorage.getItem(tankPrefKey(field)));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
+function writeTankPref(field: string, liters: number) {
+  if (typeof window === "undefined" || !field) return;
+  try {
+    window.localStorage.setItem(tankPrefKey(field), String(liters));
+  } catch {
+    /* 저장 못 해도 계산은 된다 */
+  }
 }
 
 function fieldLine(f: Field): string {
@@ -382,6 +409,7 @@ export default function PhotoDoctorV2() {
   const [otherCrop, setOtherCrop] = useState("");
   const [otherMore, setOtherMore] = useState(false);
   const [tankL, setTankL] = useState("20");
+  const [tankPref, setTankPref] = useState<number | null>(null); // 농민이 고른 통 크기 (lt·500·1,000·2,000L, 밭마다 기억)
   const [amount, setAmount] = useState("");
   const [nextDays, setNextDays] = useState(0);
   const [memo, setMemo] = useState("");
@@ -428,6 +456,11 @@ export default function PhotoDoctorV2() {
     setPendingShare(pendingCount());
     void flushJournal().then(() => setPendingShare(pendingCount()));
   }, []);
+
+  // 밭을 바꾸면 그 밭에서 마지막으로 고른 통 크기를 불러온다
+  useEffect(() => {
+    setTankPref(curName ? readTankPref(curName) : null);
+  }, [curName]);
 
   const cur = fields.find((f) => f.name === curName) ?? null;
   const curMode = modeOf(cur);
@@ -858,12 +891,24 @@ export default function PhotoDoctorV2() {
   function pickRig(i: number) {
     setRigIdx(i);
     if (!label || !cur) return;
-    const wantDrone = rigsOf(cur)[i]?.sprayer === "드론";
+    const picked = rigsOf(cur)[i];
+    const wantDrone = picked?.sprayer === "드론";
     const next = label.uses.findIndex((u) => matchUseIndex([u], cur.crop) === 0 && !!u.drone === wantDrone);
     setUseIdx(next >= 0 ? next : -2);
-    setTankL(String(rigsOf(cur)[i]?.tankL ?? 20));
+    setTankL(String(picked?.tankL ?? 20));
+    // 농민이 장비를 직접 골랐으면 그 통 크기로 (드론 16L은 큰 통 프리셋 밖이라 그대로 둔다)
+    if (picked && !wantDrone && cur.name && curMode === "농사") {
+      setTankPref(picked.tankL);
+      writeTankPref(cur.name, picked.tankL);
+    }
     setWaterAdj(1);
     setUsedWater("");
+  }
+
+  /** 통 크기 단추(20L·500L·1,000L·2,000L)를 누르면 바로 바뀌고, 밭마다 기억한다 */
+  function pickTank(liters: number) {
+    setTankPref(liters);
+    if (cur?.name) writeTankPref(cur.name, liters);
   }
 
   // ───── 내 밭 기준 계산 ─────
@@ -896,18 +941,54 @@ export default function PhotoDoctorV2() {
     new Set(entries.filter((e) => e.kind === "spray" && e.product && e.product !== "이름 모름").map((e) => e.product as string))
   ).slice(0, 6);
   // 내 통·내 평수에 맞춘 답 (희석배수는 자료 숫자 그대로, 물량만 여기서 정한다)
+  // 큰 통 고르기(20L·500L·1,000L·2,000L)는 농사 밭의 희석배수 계산에서만 쓴다 (침지·면적당·드론·텃밭·베란다는 그대로)
+  const isDilutionTank =
+    curMode === "농사" &&
+    !!chosenUse &&
+    !!chosenUse.dilution_x &&
+    chosenUse.dilution_x > 0 &&
+    !chosenUse.drone &&
+    rig?.sprayer !== "드론";
+  // 밭 전체에 드는 물(희석액) 양 — 통 크기와 상관없이 같은 숫자다
+  const previewWater =
+    isDilutionTank && chosenUse && cur && label
+      ? sprayPlan(chosenUse, {
+          areaPyeong: cur.area,
+          sprayer: rig?.sprayer,
+          tankL: 20,
+          waterPer10a: cur.waterPer10a,
+          crop: cur.crop,
+          product: label.product_name ?? undefined,
+          adjust: waterAdj,
+        }).waterL
+      : null;
+  // 고른 통이 없으면 밭 전체 물량으로 알맞은 통을 고른다 (1500L↑ 1,000L · 400L↑ 500L · 그 밖 20L)
+  const autoTankL = smartTankL(previewWater);
+  const activeTankL = isDilutionTank ? tankPref ?? autoTankL : Number(tankL) || rig?.tankL;
   const plan = chosenUse
     ? sprayPlan(chosenUse, {
         areaPyeong: cur?.area,
         sprayer: rig?.sprayer,
-        tankL: Number(tankL) || rig?.tankL,
+        tankL: activeTankL,
         waterPer10a: cur?.waterPer10a,
         crop: cur?.crop,
         product: label?.product_name ?? undefined,
         adjust: waterAdj,
+        powder: label?.powder,
       })
     : null;
   const dose = plan?.lines ?? [];
+  // 농약 혼용 여부 — 공시·제조사 자료·촬영 라벨에 적힌 글자만으로 (없으면 "확인 전")
+  const mix = label
+    ? checkMix({
+        caution: label.summary?.caution,
+        note: label.note,
+        mix: label.mix,
+        timings: chosenUse ? [chosenUse.timing] : label.uses.slice(0, 6).map((u) => u.timing),
+        sourceLabel:
+          label.source_label ?? (official ? `공식 등록 자료${officialSource ? ` (${officialSource})` : ""}` : "촬영한 라벨 사진"),
+      })
+    : null;
   const canAdjustWater = !!plan && plan.basis.includes("일반 기준");
   const rotation =
     label && cur ? rotationWarning(entries, cur.name, label.category, label.moa_code) : null;
@@ -1756,6 +1837,7 @@ export default function PhotoDoctorV2() {
                 <div style={{ fontWeight: 900, color: C.amber, fontSize: 15 }}>주의할 점</div>
                 <div style={{ fontSize: 16, color: label.summary?.caution ? C.ink : "#888" }}>{label.summary?.caution ?? missing}</div>
               </div>
+              {!chosenUse && mix && <MixBox mix={mix} />}
             </div>
           )}
 
@@ -1765,7 +1847,7 @@ export default function PhotoDoctorV2() {
                 <Icon name={rigIcon(rig?.sprayer)} size={26} color={GREEN} />
                 <span>
                   내 {cur.crop} 기준{chosenUse.target ? ` · ${chosenUse.target}` : ""}
-                  {rig ? ` · ${rigLabel(rig)}` : ""}
+                  {rig ? ` · ${isDilutionTank ? `${sprayerLabel(rig.sprayer)} · ${tankLabel(activeTankL ?? rig.tankL)}` : rigLabel(rig)}` : ""}
                 </span>
               </div>
               {rigs.length > 1 && (
@@ -1822,6 +1904,15 @@ export default function PhotoDoctorV2() {
                 ))}
               </div>
               {plan?.viz && plan.viz.kind !== "granule" && <TankDose noun={fertNoun} viz={plan.viz} sprayer={rig?.sprayer} />}
+              {isDilutionTank && plan?.viz?.kind === "tank" && chosenUse?.dilution_x && (
+                <TankPicker
+                  dilution={chosenUse.dilution_x}
+                  selected={plan.viz.tankL}
+                  powder={label?.powder}
+                  noun={fertNoun}
+                  onPick={pickTank}
+                />
+              )}
               {plan?.viz && plan.viz.kind !== "granule" && <TankRow noun={fertNoun} viz={plan.viz} />}
               {plan?.viz?.kind === "granule" && (
                 <div style={{ background: C.doseSoft, borderRadius: 14, padding: 12, marginTop: 10, display: "flex", alignItems: "center", gap: 10 }}>
@@ -1832,6 +1923,7 @@ export default function PhotoDoctorV2() {
                   </div>
                 </div>
               )}
+              {mix && <MixBox mix={mix} />}
               <SafetyTiles dilution={plan?.viz ? null : chosenUse.dilution} phiDays={chosenUse.phi_days} maxCount={chosenUse.max_count} used={usedCount} />
               {chosenUse.timing && (
                 <div style={{ display: "flex", gap: 8, marginTop: 10, fontSize: 16, color: C.sub, fontWeight: 700 }} aria-hidden="true">
@@ -2075,8 +2167,22 @@ export default function PhotoDoctorV2() {
             )}
             {chosenUse?.dilution_x ? (
               <>
-                <label style={S.label}>통 크기(리터)</label>
-                <input style={S.input} inputMode="numeric" value={tankL} onChange={(e) => setTankL(e.target.value.replace(/[^0-9.]/g, ""))} />
+                <label style={S.label}>{isDilutionTank ? "통 크기(리터) — 위에서 고른 큰 통과 같은 값입니다" : "통 크기(리터)"}</label>
+                <input
+                  style={S.input}
+                  inputMode="numeric"
+                  value={String(isDilutionTank ? activeTankL ?? "" : tankL)}
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/[^0-9.]/g, "");
+                    if (isDilutionTank) {
+                      const v = Number(raw);
+                      if (v > 0) pickTank(v);
+                      else setTankPref(null);
+                    } else {
+                      setTankL(raw);
+                    }
+                  }}
+                />
               </>
             ) : null}
             {plan?.waterL != null && cur.area && !onDrone ? (

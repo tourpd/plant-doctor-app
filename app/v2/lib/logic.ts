@@ -217,6 +217,30 @@ export function doseLines(
 
 export type TankOption = { sprayer: Sprayer; liters: number; label: string };
 
+/** 통 크기 빠른 선택 (1말 = 20L). 2026-12-20 대표님 지시 — 큰 통(동력분무기·스피드스프레이어) 기준 */
+export type TankPreset = { liters: number; mal: number };
+export const TANK_PRESETS: TankPreset[] = [
+  { liters: 20, mal: 1 },
+  { liters: 500, mal: 25 },
+  { liters: 1000, mal: 50 },
+  { liters: 2000, mal: 100 },
+];
+
+/** 밭 전체에 드는 물의 양으로 알맞은 통을 고른다 (1500L 이상 → 1,000L · 400L 이상 → 500L · 그 밖엔 20L) */
+export function smartTankL(totalWaterL: number | null | undefined): number {
+  const w = totalWaterL ?? 0;
+  if (w >= 1500) return 1000;
+  if (w >= 400) return 500;
+  return 20;
+}
+
+/** 통 크기를 농민이 쓰는 말(1말=20L)과 함께 */
+export function tankLabel(liters: number): string {
+  const mal = liters / 20;
+  const lit = `${liters.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}L`;
+  return Number.isInteger(mal) && mal >= 1 ? `${lit} (${mal.toLocaleString("ko-KR")}말)` : lit;
+}
+
 /** 밭 등록 때 고르는 통. 직접 입력도 받는다 */
 export function tankOptions(mode: FarmMode): TankOption[] {
   if (mode === "베란다")
@@ -248,9 +272,12 @@ export function rigsOf(f: { rigs?: Rig[]; sprayer?: Sprayer; tankL?: number; mod
 }
 
 /** 장비 이름을 농민이 쓰는 말로 */
+export function sprayerLabel(s: Sprayer): string {
+  return s === "드론" ? "드론" : s === "동력" ? "동력분무기" : s === "등짐" ? "등짐 분무기" : "분무기";
+}
+
 export function rigLabel(r: Rig): string {
-  const name = r.sprayer === "드론" ? "드론" : r.sprayer === "동력" ? "동력분무기" : r.sprayer === "등짐" ? "등짐 분무기" : "분무기";
-  return `${name} ${fmt(r.tankL)}L`;
+  return `${sprayerLabel(r.sprayer)} ${fmt(r.tankL)}L`;
 }
 
 const FRUIT_TREES = ["사과", "배", "복숭아", "포도", "감", "감귤", "귤", "자두", "매실", "대추", "밤", "체리", "살구", "유자", "키위", "참다래", "블루베리", "무화과", "석류", "호두"];
@@ -284,21 +311,36 @@ export type PlanViz = {
   waterL: number; // 밭 전체에 드는 물·희석액 (없으면 0)
   total: string; // 밭 전체에 드는 약
   tanks: number; // 통 수 (소수 포함)
+  powder?: boolean | null; // 가루 제품이면 g·kg으로 (라벨에 없으면 null → ml(g)·L(kg))
 };
 
-function fmtAmt(mlOrG: number): string {
-  return mlOrG >= 1000 ? `${fmt(mlOrG / 1000)}L(kg)` : `${fmt(mlOrG)}ml(g)`;
+/** 물에 타는 약의 양을 농민이 읽기 쉬운 단위로 (가루=g/kg · 액=ml/L · 모르면 ml(g)/L(kg)) */
+function fmtAmt(mlOrG: number, powder?: boolean | null): string {
+  const whole = Math.round(mlOrG).toLocaleString("ko-KR");
+  if (mlOrG >= 1000) {
+    const big = fmt(mlOrG / 1000);
+    if (powder === true) return `${big}kg (${whole}g)`;
+    if (powder === false) return `${big}L (${whole}ml)`;
+    return `${big}L(kg)`;
+  }
+  const small = fmt(mlOrG);
+  if (powder === true) return `${small}g`;
+  if (powder === false) return `${small}ml`;
+  return `${small}ml(g)`;
+}
+
+/** 통 하나(리터)에 타는 약의 양 — 큰 통 빠른 안내에 쓴다 */
+export function doseAmountPerTank(tankL: number, dilutionX: number, powder?: boolean | null): string {
+  return fmtAmt((tankL * 1000) / dilutionX, powder);
 }
 
 function tanksText(waterL: number, tankL: number): string {
   const n = waterL / tankL;
-  if (n <= 1.05) {
-    const part = Math.round(n * 10) / 10;
-    return part >= 0.95 ? "한 통" : `한 통에 못 미칩니다. 통에 물을 ${fmt(waterL)}L만 받으세요`;
-  }
+  if (n < 0.95) return `${fmt(tankL)}L 통 1개에 다 들어감 (약 ${fmt(n)}통 분량)`;
+  if (n <= 1.05) return "한 통 가득";
   const full = Math.floor(n + 0.05);
   const rest = waterL - full * tankL;
-  return rest > tankL * 0.08 ? `${full}통 가득 + 마지막 통은 ${fmt(rest)}L만` : `${full}통`;
+  return rest > tankL * 0.08 ? `${full}통 가득 + 마지막 통은 ${fmt(rest)}L만` : `${full}통 가득`;
 }
 
 /**
@@ -315,6 +357,7 @@ export function sprayPlan(
     crop?: string;
     product?: string;
     adjust?: number; // 물량 조절(적게 0.7 · 보통 1 · 많이 1.4)
+    powder?: boolean | null; // 가루 제품이면 g·kg 단위로 보여 준다
   }
 ): SprayPlan {
   const lines: string[] = [];
@@ -342,22 +385,24 @@ export function sprayPlan(
     };
   }
 
+  const pw = opts.powder ?? null;
+
   // 드론: 자료에 적힌 10a당 살포량(희석액)을 그대로 쓴다
   if (isDrone) {
     const per10a = use.spray_l_per_10a && use.spray_l_per_10a > 0 ? use.spray_l_per_10a : 0;
     if (!x || !per10a) return { lines: [], waterL: null, basis: "", blocked: "드론용 희석배수나 살포량이 자료에 없어 계산하지 않았습니다. 라벨을 확인하세요." };
-    lines.push(`드론 ${fmt(tank)}L 통 가득이면 → ${name} ${fmtAmt((tank * 1000) / x)} (${fmt(x)}배)`);
+    lines.push(`드론 ${fmt(tank)}L 통 가득이면 → ${name} ${fmtAmt((tank * 1000) / x, pw)} (${fmt(x)}배)`);
     if (area) {
       const liquid = per10a * ratio;
       const flights = Math.ceil(liquid / tank - 0.02);
-      lines.push(`내 밭 ${fmt(area)}평 → 뿌릴 양 약 ${fmt(liquid)}L, ${name} ${fmtAmt((liquid * 1000) / x)}`);
+      lines.push(`내 밭 ${fmt(area)}평 → 뿌릴 양 약 ${fmt(liquid)}L, ${name} ${fmtAmt((liquid * 1000) / x, pw)}`);
       lines.push(flights <= 1 ? "한 번 비행으로 끝납니다" : `${fmt(tank)}L 통으로 ${flights}번 떠야 합니다`);
       return {
         lines,
         waterL: liquid,
         basis: `등록 기준: 10a당 ${fmt(per10a)}L`,
         blocked: "",
-        viz: { kind: "drone", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area, waterL: liquid, total: fmtAmt((liquid * 1000) / x), tanks: liquid / tank },
+        viz: { kind: "drone", tankL: tank, perTank: fmtAmt((tank * 1000) / x, pw), dilution: x, area, waterL: liquid, total: fmtAmt((liquid * 1000) / x, pw), tanks: liquid / tank, powder: pw },
       };
     }
     return {
@@ -365,13 +410,13 @@ export function sprayPlan(
       waterL: null,
       basis: `등록 기준: 10a당 ${fmt(per10a)}L`,
       blocked: "",
-      viz: { kind: "drone", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area: 0, waterL: 0, total: "", tanks: 0 },
+      viz: { kind: "drone", tankL: tank, perTank: fmtAmt((tank * 1000) / x, pw), dilution: x, area: 0, waterL: 0, total: "", tanks: 0, powder: pw },
     };
   }
 
   // 물에 타서 쓰는 약
   if (x) {
-    lines.push(`${use.method ? `물 ${fmt(tank)}L에` : `${fmt(tank)}L 통 한 통에`} → ${name} ${fmtAmt((tank * 1000) / x)} (${fmt(x)}배)`);
+    lines.push(`${use.method ? `물 ${fmt(tank)}L에` : `${fmt(tank)}L 통 한 통에`} → ${name} ${fmtAmt((tank * 1000) / x, pw)} (${fmt(x)}배)`);
     // 포기마다 주는 관주·담그기(침지) 등은 밭 넓이로 물량을 정할 수 없다. 틀린 숫자를 내느니 등록 문구를 그대로 보여 준다
     if (use.manual) {
       return {
@@ -379,7 +424,7 @@ export function sprayPlan(
         waterL: null,
         basis: use.manual,
         blocked: "",
-        viz: { kind: "tank", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area: 0, waterL: 0, total: "", tanks: 0 },
+        viz: { kind: "tank", tankL: tank, perTank: fmtAmt((tank * 1000) / x, pw), dilution: x, area: 0, waterL: 0, total: "", tanks: 0, powder: pw },
       };
     }
     if (area) {
@@ -389,7 +434,7 @@ export function sprayPlan(
           ? use.spray_l_per_10a
           : (learned || defaultWaterPer10a(opts.crop ?? "")) * (opts.adjust && !learned ? opts.adjust : 1);
       const water = per10a * ratio;
-      lines.push(`내 밭 ${fmt(area)}평 → 물 약 ${fmt(water)}L에 ${name} ${fmtAmt((water * 1000) / x)}`);
+      lines.push(`내 밭 ${fmt(area)}평 → 물 약 ${fmt(water)}L에 ${name} ${fmtAmt((water * 1000) / x, pw)}`);
       if (!use.method) lines.push(`${fmt(tank)}L 통으로 ${tanksText(water, tank)}`);
       const basis =
         use.spray_l_per_10a && use.spray_l_per_10a > 0
@@ -404,7 +449,7 @@ export function sprayPlan(
         waterL: water,
         basis,
         blocked: "",
-        viz: { kind: "tank", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area, waterL: water, total: fmtAmt((water * 1000) / x), tanks: water / tank },
+        viz: { kind: "tank", tankL: tank, perTank: fmtAmt((tank * 1000) / x, pw), dilution: x, area, waterL: water, total: fmtAmt((water * 1000) / x, pw), tanks: water / tank, powder: pw },
       };
     }
     return {
@@ -412,7 +457,7 @@ export function sprayPlan(
       waterL: null,
       basis: "",
       blocked: "",
-      viz: { kind: "tank", tankL: tank, perTank: fmtAmt((tank * 1000) / x), dilution: x, area: 0, waterL: 0, total: "", tanks: 0 },
+      viz: { kind: "tank", tankL: tank, perTank: fmtAmt((tank * 1000) / x, pw), dilution: x, area: 0, waterL: 0, total: "", tanks: 0, powder: pw },
     };
   }
 
@@ -426,7 +471,7 @@ export function sprayPlan(
       basis: `기준: 10a(약 300평)당 ${fmt(use.per_10a_amount)}${u}`,
       blocked: "",
       viz: area
-        ? { kind: "granule", tankL: 0, perTank: "", dilution: 0, area, waterL: 0, total: `${fmt(use.per_10a_amount * ratio)}${u}`, tanks: 0 }
+        ? { kind: "granule", tankL: 0, perTank: "", dilution: 0, area, waterL: 0, total: `${fmt(use.per_10a_amount * ratio)}${u}`, tanks: 0, powder: pw }
         : undefined,
     };
   }

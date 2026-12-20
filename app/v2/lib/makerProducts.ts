@@ -570,6 +570,7 @@ export function findMakerProducts(rawName: string, crop = ""): OfficialProduct[]
       },
       uses,
       my_use_index: 0,
+      ...(e.powder ? { powder: true } : {}),
       ...(exact ? { _exact: true } : {}),
     });
   }

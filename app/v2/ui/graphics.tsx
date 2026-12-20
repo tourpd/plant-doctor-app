@@ -1,7 +1,9 @@
 // app/v2/ui/graphics.tsx
 // 글씨 대신 그림으로 보여 주는 조각들. 색의 뜻은 화면 어디서나 같다: 파랑 = 물, 주황 = 약, 초록 = 해도 됨, 빨강 = 조심.
 import type { CSSProperties, ReactNode } from "react";
+import { TANK_PRESETS, doseAmountPerTank } from "../lib/logic";
 import type { PlanViz, WeatherDay } from "../lib/logic";
+import type { MixCheck } from "../lib/mixCheck";
 import type { Sprayer } from "../lib/store";
 
 export const C = {
@@ -189,14 +191,16 @@ function TankShape(props: { w: number; h: number; fill: number; drone?: boolean 
 export function TankDose(props: { viz: PlanViz; sprayer?: Sprayer; noun?: string }) {
   const v = props.viz;
   const drone = v.kind === "drone";
+  const mal = !drone && v.tankL >= 20 ? Math.round((v.tankL / 20) * 10) / 10 : 0;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "6px 0" }}>
-      <div style={{ textAlign: "center" }}>
+      <div style={{ textAlign: "center", flexShrink: 0 }}>
         <TankShape w={92} h={120} fill={1} />
         <div style={{ fontWeight: 900, fontSize: 17, marginTop: 2, color: C.water }}>
           {drone ? "드론 " : "물 "}
           {fmt(v.tankL)}L
         </div>
+        {mal > 0 && <div style={{ fontSize: 13, fontWeight: 800, color: C.water, lineHeight: 1.2 }}>{fmt(mal)}말</div>}
       </div>
       <div style={{ fontSize: 34, fontWeight: 900, color: C.sub }}>+</div>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -205,9 +209,92 @@ export function TankDose(props: { viz: PlanViz; sprayer?: Sprayer; noun?: string
             <path d="M20 3c9 12 15 20 15 29a15 15 0 0 1-30 0c0-9 6-17 15-29z" fill={C.dose} />
             <path d="M12 33a8 8 0 0 0 6 8" stroke="#fff" strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.7} />
           </svg>
-          <div style={{ fontSize: 40, fontWeight: 900, lineHeight: 1, color: C.ink, letterSpacing: -1 }}>{v.perTank}</div>
+          <div style={{ fontSize: 32, fontWeight: 900, lineHeight: 1.05, color: C.ink, letterSpacing: -0.5, overflowWrap: "anywhere" }}>{v.perTank}</div>
         </div>
         <div style={{ fontSize: 16, fontWeight: 800, color: C.dose, marginTop: 4 }}>{props.noun ?? "약"} · {v.dilution.toLocaleString("ko-KR")}배</div>
+      </div>
+    </div>
+  );
+}
+
+/** 통 크기 빠른 선택 (20L·500L·1,000L·2,000L) + 한눈에 보는 약량 표 (2026-12-20 대표님 지시) */
+export function TankPicker(props: {
+  dilution: number;
+  selected: number;
+  powder?: boolean | null;
+  noun?: string;
+  onPick: (liters: number) => void;
+}) {
+  const noun = props.noun ?? "약";
+  return (
+    <div data-testid="tank-picker" style={{ marginTop: 12 }}>
+      <div style={{ fontSize: 15, fontWeight: 800, color: C.sub }}>통 크기 (누르면 바로 바뀝니다)</div>
+      <div
+        role="group"
+        aria-label="약통 크기"
+        style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginTop: 6 }}
+      >
+        {TANK_PRESETS.map((p) => {
+          const on = Math.abs(p.liters - props.selected) < 0.01;
+          return (
+            <button
+              key={p.liters}
+              type="button"
+              data-testid={`tank-size-${p.liters}`}
+              aria-pressed={on}
+              onClick={() => props.onPick(p.liters)}
+              style={{
+                borderRadius: 12,
+                border: `2px solid ${on ? C.leaf : C.line}`,
+                background: on ? C.leaf : "#fff",
+                color: on ? "#fff" : C.ink,
+                padding: "5px 2px",
+                minHeight: 52,
+                fontWeight: 900,
+                lineHeight: 1.15,
+                cursor: "pointer",
+              }}
+            >
+              <div style={{ fontSize: 15, fontWeight: 900 }}>{p.liters.toLocaleString("ko-KR")}L</div>
+              <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.9 }}>({p.mal}말)</div>
+            </button>
+          );
+        })}
+      </div>
+      <div
+        data-testid="tank-quickref"
+        style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginTop: 6 }}
+      >
+        {TANK_PRESETS.map((p) => {
+          const on = Math.abs(p.liters - props.selected) < 0.01;
+          const amt = doseAmountPerTank(p.liters, props.dilution, props.powder);
+          const cut = amt.indexOf(" (");
+          const main = cut > 0 ? amt.slice(0, cut) : amt;
+          const sub = cut > 0 ? amt.slice(cut + 1) : "";
+          return (
+            <div
+              key={p.liters}
+              data-testid={`tank-ref-${p.liters}`}
+              style={{
+                borderRadius: 12,
+                border: `1.5px solid ${on ? C.dose : "transparent"}`,
+                background: on ? C.doseSoft : C.paper,
+                padding: "5px 2px 6px",
+                textAlign: "center",
+                minWidth: 0,
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 800, color: C.sub, lineHeight: 1.2 }}>
+                {p.liters.toLocaleString("ko-KR")}L·{p.mal}말
+              </div>
+              <div style={{ fontSize: 14, fontWeight: 900, color: C.dose, lineHeight: 1.2 }}>{main}</div>
+              {sub && <div style={{ fontSize: 11, fontWeight: 800, color: C.dose, lineHeight: 1.15 }}>{sub}</div>}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ fontSize: 12, color: C.sub, marginTop: 4 }}>
+        한 통에 넣는 {noun} 양 — 물 {props.dilution.toLocaleString("ko-KR")}배 기준
       </div>
     </div>
   );
@@ -218,14 +305,22 @@ export function TankRow(props: { viz: PlanViz; noun?: string }) {
   const v = props.viz;
   if (!v.area || v.tanks <= 0) return null;
   const drone = v.kind === "drone";
-  const full = Math.floor(v.tanks + 0.05);
-  const rest = v.tanks - full;
-  const partial = rest > 0.08 ? rest : 0;
-  const count = full + (partial ? 1 : 0) || 1;
+  const n = v.tanks;
+  const full = Math.floor(n + 0.05);
+  const partial = full === 0 ? n : n - full;
+  const hasPartial = partial > 0.08;
+  const count = full + (hasPartial || full === 0 ? 1 : 0) || 1;
   const show = Math.min(count, 7);
-  const count_label = partial ? `${full}통 + ${fmt(partial * v.tankL)}L` : `${full}통`;
+  const main = drone
+    ? `${Math.max(1, Math.ceil(n - 0.02))}번 비행`
+    : n < 0.95
+      ? `약 ${fmt(n)}통`
+      : hasPartial
+        ? `${full}통 가득 + ${fmt(partial * v.tankL)}L`
+        : `${full}통`;
+  const restNote = !drone && n < 0.95 ? `${fmt(v.tankL)}L 통 1개에 다 들어감 · 남는 물 약 ${fmt(v.tankL - v.waterL)}L` : "";
   return (
-    <div style={{ background: C.paper, borderRadius: 14, padding: 12, marginTop: 10 }}>
+    <div data-testid="tank-row" style={{ background: C.paper, borderRadius: 14, padding: 12, marginTop: 10 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <Icon name="field" size={22} color={C.leaf} style={{ alignSelf: "center" }} />
         <span style={{ fontSize: 20, fontWeight: 900 }}>{v.area.toLocaleString("ko-KR")}평 전체</span>
@@ -233,14 +328,13 @@ export function TankRow(props: { viz: PlanViz; noun?: string }) {
       <div style={{ display: "flex", alignItems: "flex-end", gap: 4, marginTop: 8, flexWrap: "wrap" }}>
         {Array.from({ length: show }).map((_, i) => {
           const last = i === show - 1;
-          const f = count <= 7 && last && partial ? partial : full === 0 ? v.tanks : 1;
+          const f = count <= 7 && last && hasPartial ? partial : full === 0 ? n : 1;
           return <TankShape key={i} w={30} h={40} fill={f} />;
         })}
         {count > 7 && <span style={{ fontSize: 18, fontWeight: 900, color: C.sub, marginLeft: 4 }}>…</span>}
-        <span style={{ fontSize: 26, fontWeight: 900, marginLeft: 8, lineHeight: 1.1 }}>
-          {drone ? `${Math.max(1, Math.ceil(v.tanks - 0.02))}번 비행` : full === 0 ? "한 통 안 됨" : count_label}
-        </span>
+        <span style={{ fontSize: 26, fontWeight: 900, marginLeft: 8, lineHeight: 1.1 }}>{main}</span>
       </div>
+      {restNote && <div style={{ fontSize: 15, fontWeight: 800, color: C.sub, marginTop: 4 }}>{restNote}</div>}
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
         <div style={{ flex: 1, background: C.waterSoft, borderRadius: 12, padding: "8px 10px" }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: C.water }}>{drone ? "뿌릴 양" : "물"}</div>
@@ -251,6 +345,47 @@ export function TankRow(props: { viz: PlanViz; noun?: string }) {
           <div style={{ fontSize: 24, fontWeight: 900 }}>{v.total}</div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 농약 혼용 여부 — 자료에 적힌 글자만 보여 준다 (주황 = 주의, 초록 = 가능, 회색 = 확인 전) */
+export function MixBox(props: { mix: MixCheck }) {
+  const m = props.mix;
+  const tone = m.status === "warning" ? C.amber : m.status === "allowed" ? C.leaf : C.sub;
+  const bg = m.status === "warning" ? C.amberSoft : m.status === "allowed" ? C.leafSoft : C.paper;
+  const border = m.status === "warning" ? C.amber : m.status === "allowed" ? C.leaf : C.line;
+  const icon: IconName = m.status === "warning" ? "cross" : m.status === "allowed" ? "check" : "question";
+  return (
+    <div
+      data-testid="mix-box"
+      data-status={m.status}
+      style={{ background: bg, borderRadius: 14, border: `2px solid ${border}`, padding: "10px 12px", marginTop: 10 }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ width: 26, height: 26, borderRadius: 13, background: border, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <Icon name={icon} size={17} color="#fff" />
+        </span>
+        <span style={{ fontSize: 15, fontWeight: 800, color: tone }}>농약 혼용 여부</span>
+      </div>
+      <div data-testid="mix-headline" style={{ fontSize: 19, fontWeight: 900, color: tone, marginTop: 4, lineHeight: 1.3 }}>
+        {m.headline}
+      </div>
+      {m.detail && <div style={{ fontSize: 15, fontWeight: 700, color: C.ink, marginTop: 2 }}>{m.detail}</div>}
+      {m.quotes.length > 0 && (
+        <div style={{ marginTop: 6 }}>
+          {m.quotes.map((q, i) => (
+            <div key={i} data-testid={`mix-quote-${i}`} style={{ fontSize: 15, fontWeight: 700, color: C.ink, marginTop: i ? 4 : 0, borderLeft: `3px solid ${border}`, paddingLeft: 8 }}>
+              “{q}”
+            </div>
+          ))}
+        </div>
+      )}
+      {m.source && (
+        <div data-testid="mix-source" style={{ fontSize: 12, color: C.sub, marginTop: 6 }}>
+          출처: {m.source}
+        </div>
+      )}
     </div>
   );
 }

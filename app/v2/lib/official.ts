@@ -62,6 +62,7 @@ export type OfficialProduct = {
   uses: OfficialUse[];
   my_use_index: number | null;
   detail_key?: { code: string; seq: string }; // PSIS 상세(독성) 조회용
+  powder?: boolean; // 가루 제품이면 약량을 g·kg으로 보여 준다 (제조사 자료에서 아는 경우)
 };
 
 const s = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
