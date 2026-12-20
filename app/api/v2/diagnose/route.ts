@@ -1,12 +1,13 @@
 // app/api/v2/diagnose/route.ts
 // 작물 사진 → 의심 원인(병·해충·생리장해) → 내 작물에 "등록된 약"까지 한 번에 돌려준다.
 // 약 이름·희석배수는 AI가 지어내지 않는다. 등록 자료(공식·제조사)에서만 가져온다.
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import OpenAI from "openai";
 import { normalizeImage } from "../../../../lib/serverImage";
 import { aiFailure, errCode, isSpendLimit, safeJsonParse } from "../../../v2/lib/aiUtil";
 import { diversifyByMoa } from "../../../v2/lib/official";
 import { findForTarget, officialSource, withTox } from "../../../v2/lib/officialFetch";
+import { appendV2DiagnosisLog } from "../../../../lib/v2DiagnosisLog";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -15,6 +16,8 @@ export const maxDuration = 60;
 const MODELS = Array.from(new Set([process.env.DIAG_MODEL || "gpt-4o", "gpt-4.1", "gpt-4o-mini"]));
 const MAX_IMAGES = 3;
 const MAX_BYTES = 4 * 1024 * 1024;
+// 시험 호출(스모크 테스트)은 시트 기록에서 뺀다 — 기존 /api/vision 과 같은 규칙
+const TEST_DEVICE_ID = "claude-system-check";
 
 const SYSTEM_PROMPT = `
 너는 대한민국 농촌진흥청 병해충 진단 전문가다. 농민이 찍은 작물 사진을 보고 원인을 판단한다.
@@ -51,6 +54,7 @@ const SYSTEM_PROMPT = `
 
 type Cause = { name: string; kind: string; confidence: number; why: string };
 export async function POST(req: Request) {
+  const startedAt = Date.now();
   try {
     const formData = await req.formData();
     const images = formData
@@ -63,6 +67,16 @@ export async function POST(req: Request) {
     const farmType = clean(formData.get("farmType"));
     const region = clean(formData.get("region"));
     const month = new Date().getMonth() + 1;
+    // v2 화면은 device_id를 보내지 않는다(빈칸=익명). 시험 호출만 device_id/헤더로 표시한다.
+    const deviceIdRaw =
+      formData.get("device_id") ?? req.headers.get("x-device-id") ?? "";
+    const deviceId = clean(deviceIdRaw);
+    const isSmokeTest =
+      deviceId === TEST_DEVICE_ID ||
+      deviceId.startsWith(`${TEST_DEVICE_ID}-`) ||
+      (formData.get("test_mode") ?? "") === "1" ||
+      req.headers.get("x-test-mode") === "1" ||
+      new URL(req.url).searchParams.get("smoke") === "1";
 
     if (images.length === 0) {
       return NextResponse.json({ ok: false, code: "no-image", error: "작물 사진이 없습니다." }, { status: 400 });
@@ -100,6 +114,7 @@ export async function POST(req: Request) {
 
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
     let completion: OpenAI.Chat.Completions.ChatCompletion | null = null;
+    let usedModel = "";
     let lastErr: unknown = null;
     for (const model of MODELS) {
       try {
@@ -116,6 +131,7 @@ export async function POST(req: Request) {
             },
           ],
         });
+        usedModel = (completion as { model?: string }).model || model;
         break;
       } catch (e) {
         lastErr = e;
@@ -174,20 +190,52 @@ export async function POST(req: Request) {
       })
     );
 
+    const diagnosis = {
+      readable: parsed.readable !== false,
+      retake: parsed.retake ?? null,
+      crop_seen: parsed.crop_seen ?? null,
+      crop_mismatch: !!parsed.crop_mismatch,
+      rx_crop: rxCrop || null,
+      causes: withRx,
+      now: (parsed.now ?? []).slice(0, 4),
+      dont: (parsed.dont ?? []).slice(0, 3),
+      check: (parsed.check ?? []).slice(0, 3),
+    };
+
+    // 실제 진단만 서버 시트(V2_DIAG_LOG)에 남긴다. after()로 응답 후 실행해 지연을 더하지 않는다.
+    if (!isSmokeTest) {
+      const durationMs = Date.now() - startedAt;
+      const loggedAt = new Date();
+      after(async () => {
+        try {
+          await appendV2DiagnosisLog({
+            diagnosis,
+            cropInput: crop,
+            farmType,
+            region,
+            month,
+            model: usedModel,
+            durationMs,
+            imageCount: images.length,
+            deviceId: deviceId || null,
+            now: loggedAt,
+          });
+        } catch (e) {
+          console.error(
+            JSON.stringify({
+              tag: "v2_diag_log_unhandled",
+              at: new Date().toISOString(),
+              message: e instanceof Error ? e.message : String(e),
+            })
+          );
+        }
+      });
+    }
+
     return NextResponse.json({
       ok: true,
       source: officialSource(),
-      diagnosis: {
-        readable: parsed.readable !== false,
-        retake: parsed.retake ?? null,
-        crop_seen: parsed.crop_seen ?? null,
-        crop_mismatch: !!parsed.crop_mismatch,
-        rx_crop: rxCrop || null,
-        causes: withRx,
-        now: (parsed.now ?? []).slice(0, 4),
-        dont: (parsed.dont ?? []).slice(0, 3),
-        check: (parsed.check ?? []).slice(0, 3),
-      },
+      diagnosis,
     });
   } catch (e: unknown) {
     console.error("❌ DIAG API ERROR:", e);

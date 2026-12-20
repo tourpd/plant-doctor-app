@@ -7,7 +7,7 @@ import { v4 as uuidv4 } from "uuid";
 import { randomUUID } from "crypto";
 
 // ✅ 구글시트 저장 함수
-import { appendToSheet } from "../../../lib/googleSheets";
+import { appendToSheet, logSheetFailure } from "../../../lib/googleSheets";
 
 // ✅ 🔥 병해충 표준화 함수 (추가)
 import { standardizeDiagnosis } from "../../../lib/standardizeDiagnosis";
@@ -650,7 +650,7 @@ ${GUARD_PROMPT_DIAGNOSIS_V2}
       await appendToSheet(sheetRow);
       console.log("✅ Google Sheet 저장 완료:", docRef.id);
     } catch (sheetErr: any) {
-      console.error("❌ Google Sheet 저장 실패:", sheetErr?.message || sheetErr);
+      logSheetFailure("api_vision", sheetErr, { diagnosis_id: docRef.id, crop });
     }
 
     return json({ ...data, imageUrl: imageStorageUrl });
