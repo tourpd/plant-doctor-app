@@ -12,11 +12,11 @@ export const KORAGRI_CATALOG: MakerEntry[] = [
     source: "한국농자재 공식 홈페이지(koragri.com) 제품 상세 이미지 (KELPAK)",
     crops: "엽채류·과채류·과수류·근채류·화훼류·수도작",
     uses: [
+      { way: "엽채류 · 정식 후 15~20일부터: 1,000배 15일 간격 2~3회", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "정식 후 15~20일 후부터 1,000배액 · 15일 간격 2~3회 엽면살포 또는 관주" },
+      { way: "과채류 · 정식 15일 후부터: 500배 15일 간격 3~4회", dilution_x: 500, per_10a_amount: null, per_10a_unit: null, timing: "정식 15일 후부터 500배액 · 15일 간격 3~4회 엽면살포 또는 관주" },
       { way: "엽채류 · 파종 전 종자 담그기: 200배 30분", dilution_x: 200, per_10a_amount: null, per_10a_unit: null, timing: "파종 전 200배액에 종자 30분간 침지" },
       { way: "엽채류 · 정식 전 담그기: 500배", dilution_x: 500, per_10a_amount: null, per_10a_unit: null, timing: "정식 전 500배액 침지 후 정식" },
-      { way: "엽채류 · 정식 후 15~20일부터: 1,000배 15일 간격 2~3회", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "정식 후 15~20일 후부터 1,000배액 · 15일 간격 2~3회 엽면살포 또는 관주" },
       { way: "과채류 · 정식 전 담그기: 1,000배", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "정식 전 1,000배액 침지 후 정식" },
-      { way: "과채류 · 정식 15일 후부터: 500배 15일 간격 3~4회", dilution_x: 500, per_10a_amount: null, per_10a_unit: null, timing: "정식 15일 후부터 500배액 · 15일 간격 3~4회 엽면살포 또는 관주" },
       { way: "과수류 · 낙엽 후: 1,000배", dilution_x: 1000, per_10a_amount: null, per_10a_unit: null, timing: "낙엽 후 1,000배액 엽면살포 및 관주" },
       { way: "과수류 · 개화 전후: 500배 15일 간격 4~5회", dilution_x: 500, per_10a_amount: null, per_10a_unit: null, timing: "개화 전후 500배액 · 15일 간격 4~5회 엽면살포 및 관주" },
       { way: "근채류 · 정식 전 담그기: 500배", dilution_x: 500, per_10a_amount: null, per_10a_unit: null, timing: "정식 전 500배액 침지 후 정식" },
