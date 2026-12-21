@@ -6,7 +6,7 @@ import { matchUseIndex } from "./logic";
 import { cleanProductKey, isPesticideCategory } from "./productKey";
 import { DOF_CATALOG } from "./makerCatalog/dof";
 import { JAGRO_CATALOG } from "./makerCatalog/jagro";
-import { KOREAAGRO_CATALOG } from "./makerCatalog/koreaagro";
+// 2026-12-21 (대표님 지시): ㈜코리아아그로 제품은 포토닥터에서 쓰지 않는다 — 카탈로그(koreaagro.ts)를 통째로 뺐다.
 import { HUBAS_CATALOG } from "./makerCatalog/hubas";
 import { KORAGRI_CATALOG } from "./makerCatalog/koragri";
 import { HUBIOM_CATALOG } from "./makerCatalog/hubiom";
@@ -470,19 +470,41 @@ const BASE_ENTRIES: MakerEntry[] = [
 ];
 
 // 2026-12-20: 공식 홈페이지·공식 공시·자사몰 상세에서 확인한 제조사 제품을 더한다.
-// 도프(45) · 제이아그로(61) · 코리아아그로(129) · 휴바스코리아(31) · 한국농자재(9) · 휴바이옴(1) · 자사몰(2)
+// 2026-12-21: 코리아아그로(129종) 제외 — 도프(45) · 제이아그로(61) · 휴바스코리아(31) · 한국농자재(9) · 휴바이옴(1) · 자사몰(2)
 const ENTRIES: MakerEntry[] = [
   ...BASE_ENTRIES,
   ...DOF_CATALOG,
   ...JAGRO_CATALOG,
-  ...KOREAAGRO_CATALOG,
   ...HUBAS_CATALOG,
   ...KORAGRI_CATALOG,
   ...HUBIOM_CATALOG,
   ...SHOP_CATALOG,
 ];
 
+/** 점검·테스트용 — 전체 카탈로그(읽기 전용으로만 쓴다) */
+export const ALL_MAKER_ENTRIES: readonly MakerEntry[] = ENTRIES;
+
 const norm = (v: string): string => v.replace(/\s+/g, "").toLowerCase();
+
+/**
+ * 제조사 홈페이지 표를 그대로 긁어 온 글(예: "적용대상(작물명) / | 사용시기 / | 사용량 …")을
+ * 화면에서 읽히게 다듬는다. '|' 가 없으면 원문 그대로 둔다(정상 문장은 건드리지 않는다).
+ */
+export function cleanTableText(raw: string | null | undefined): string {
+  let v = String(raw ?? "");
+  if (!v.includes("|")) return v;
+  v = v.replace(/\|/g, " / ");
+  const HEADER =
+    /^(적용대상(\(작물명\))?|대상작물명?|작물명|사용시기|사용량|처리방법|사용방법|사용목적\s*및\s*효과|사용권장량|사용방법\s*및\s*희석배수|효과|사용구분|보증성분량|시비방법|사용처)$/;
+  const parts = v
+    .split("/")
+    .map((p) => p.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .filter((p) => !HEADER.test(p));
+  const out: string[] = [];
+  for (const p of parts) if (out[out.length - 1] !== p) out.push(p);
+  return out.join(" · ").slice(0, 1200);
+}
 
 /**
  * 원인→농자재 매핑(causeMaterials.ts)이 카탈로그 원문(성분·사용법·주의·출처)을 그대로 읽을 때 쓴다.
@@ -498,14 +520,14 @@ function toUses(e: MakerEntry, crop: string): OfficialUse[] {
   if (e.rows && e.rows.length > 0) {
     const uses: OfficialUse[] = e.rows.map((r) => ({
       crop: r.crop,
-      target: r.target,
+      target: cleanTableText(r.target),
       dilution: `${r.dilution_x.toLocaleString("ko-KR")}배`,
       dilution_x: r.dilution_x,
       per_10a_amount: r.per_10a_ml,
       per_10a_unit: "ml",
       // 카탈로그의 희석배수와 10a당 제품 양에서 나오는 살포량
       spray_l_per_10a: Math.round((r.per_10a_ml * r.dilution_x) / 1000),
-      timing: r.timing,
+      timing: cleanTableText(r.timing),
       max_count: null,
       phi_days: null,
     }));
@@ -520,13 +542,13 @@ function toUses(e: MakerEntry, crop: string): OfficialUse[] {
   const cropName = crop.trim() || "모든 작물";
   return (e.uses ?? []).map((u) => ({
     crop: cropName,
-    target: u.way,
+    target: cleanTableText(u.way),
     dilution: u.dilution_x ? `${u.dilution_x.toLocaleString("ko-KR")}배` : null,
     dilution_x: u.dilution_x,
     per_10a_amount: u.per_10a_amount,
     per_10a_unit: u.per_10a_unit,
     spray_l_per_10a: u.spray_l_per_10a ?? null,
-    timing: u.timing,
+    timing: cleanTableText(u.timing),
     max_count: null,
     phi_days: null,
     ...(u.drone ? { drone: true } : {}),
@@ -576,7 +598,7 @@ export function findMakerProducts(rawName: string, crop = ""): OfficialProduct[]
           ? `물에 ${first.dilution_x.toLocaleString("ko-KR")}배로 타서 (물 20L에 ${Math.round(20000 / first.dilution_x)}${e.powder ? "g" : "ml"})`
           : null,
         when: first?.timing ?? null,
-        caution: e.caution,
+        caution: cleanTableText(e.caution),
       },
       uses,
       my_use_index: 0,

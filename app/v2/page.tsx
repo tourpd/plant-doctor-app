@@ -1830,10 +1830,24 @@ export default function PhotoDoctorV2() {
                   {m.caution && <div style={{ fontSize: 14, fontWeight: 700, color: C.alert, marginTop: 2 }}>주의: {m.caution}</div>}
                   <div style={{ fontSize: 13, color: C.sub, marginTop: 2 }}>출처: {m.source}</div>
                   <div style={{ fontSize: 13, color: C.sub }}>{m.legal_note ?? "영양·생육 보조 자재 (법적 농약 아님)"}</div>
-                  {m.shop_url && (
-                    <a href={m.shop_url} target="_blank" rel="noreferrer" style={{ ...S.linkBtn, minHeight: 46, fontSize: 16, marginTop: 8 }}>
-                      한국농수산TV 몰에서 보기
+                  {m.shop_url ? (
+                    <a
+                      href={m.shop_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid={`material-buy-${i}`}
+                      aria-label={`${m.name} 한국농수산TV 몰에서 바로 구매`}
+                      style={{ ...S.linkBtn, minHeight: 50, fontSize: 18, marginTop: 8, background: GREEN, color: "#fff", border: "none", boxShadow: "0 3px 0 #14502b" }}
+                    >
+                      🛒 바로 구매 →
                     </a>
+                  ) : (
+                    <div
+                      data-testid={`material-prep-${i}`}
+                      style={{ minHeight: 44, borderRadius: 14, background: C.leafSoft, color: GREEN, fontWeight: 800, fontSize: 15, marginTop: 8, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "8px 10px" }}
+                    >
+                      한국농수산TV 몰 입점 준비 중 · 전화·문자 주문 010-8216-1253
+                    </div>
                   )}
                 </div>
               ))}

@@ -4,12 +4,15 @@
 // 절대 규칙
 //  1) 병해·해충은 이 엔진을 쓰지 않는다. 법적 농약은 PSIS/공식 등록 자료 findForTarget() 만 쓴다.
 //     → 여기서는 살충·살균·제초(농약)도, 병해·해충 관리용 자재도 추천하지 않는다.
-//  2) 제품 이름·성분·희석·사용량·주의는 makerProducts.ts 304개 카탈로그에 실제로 있는 것만
+//  2) 제품 이름·성분·희석·사용량·주의는 makerProducts.ts 카탈로그에 실제로 있는 것만
 //     getMakerEntry()로 원문 그대로 읽는다. 새 제품명·숫자를 만들지 않는다.
+//  6) 2026-12-21 대표님 지시: 영양·생육 보조 자재 추천은 **㈜도프 · 한국농자재 · ㈜부성바이오** 제품만 노출한다.
+//     ㈜코리아아그로는 카탈로그에서도 뺏고, 그 밖의 제조사(제이아그로·휴바스코리아·휴바이옴 등)도 이 추천에서는 뺀다.
+//     자사몰(kaftv24.cafe24.com)에서 판매 중인 제품을 먼저 보여 주고 '바로 구매' 링크를 단다.
 //  3) 카탈로그의 작물 범위(crops)와 내 작물이 분명히 어긋나면 후보에서 뺀다.
 //  4) 모든 추천은 "영양·생육 보조 자재 (법적 농약 아님)"이고 포장 라벨 확인을 동반한다.
 //  5) 사용량·희석은 카탈로그·PSIS 원문 그대로만 표시한다.
-import { getMakerEntry } from "./makerProducts";
+import { cleanTableText, getMakerEntry } from "./makerProducts";
 import type { MakerEntry, MakerUse } from "./makerProducts";
 import { isPesticideCategory } from "./productKey";
 import { cropMatch } from "./crop";
@@ -43,13 +46,60 @@ export type CauseMaterialPlan = {
 
 export const LEGAL_NOTE = "영양·생육 보조 자재 (법적 농약 아님)";
 
-// 확인된 자사몰(kaftv24.cafe24.com) 상품 링크만 — 농약 링크는 없다
-const SHOP_URLS: Record<string, string> = {
-  "하이CaO 23":
-    "https://kaftv24.cafe24.com/product/하이cao-23-4리터-칼슘-23-이상과-아미노산·미량요소를-결합한-고함량-칼슘-솔루션을-제공/138/",
+/**
+ * 2026-12-21 대표님 지시 — 영양·생육 보조 자재 추천에 노출할 수 있는 제조사는 이 셋뿐이다.
+ *  ㈜도프 · ㈜한국농자재(수입·판매) · ㈜부성바이오(수입·판매)
+ * ㈜코리아아그로는 카탈로그에서도 뺐고, 다른 제조사도 이 추천에서는 노출하지 않는다.
+ */
+export const RECOMMEND_MAKERS = ["㈜도프", "㈜한국농자재", "㈜부성바이오"] as const;
+export function isRecommendMaker(maker: string | null | undefined): boolean {
+  const m = String(maker ?? "");
+  if (/코리아아그로/.test(m)) return false;
+  return /도프|한국농자재|부성바이오/.test(m);
+}
+
+// 확인된 자사몰(kaftv24.cafe24.com) 상품 링크만 — 농약 링크는 없다.
+// 2026-12-21 자사몰 상품 목록(93종)·상세 주소 직접 확인. 대표 상품(작은 용량) 상세 페이지로 보낸다.
+// 상품: 126 아미65 500ml · 118 싹쓰리충 · 127 멸규니 500ml · 135 총나와 500ml · 119 싹쓰리층 골드 500ml
+//       134 플라워나라 · 144 씨에스타 500ml · 141 메가파워칼40 2kg · 140 아미 칼붕마 500ml · 138 하이CaO 23 4L
+//       137 청명탄 500ml · 142 육묘짱 1kg · 152 도프 배추 결구대장 500g · 131 멀티피드 부스터 2kg · 130 도프 초산칼슘 10kg
+//       82 켈팍 1L · 93 케이플러스 2kg · 84 하이파 멀티피드 25kg · 103 아미노캡 1L · 83 멀티코트 25kg
+//       27 아즈모엠지 1kg · 26 오가노썰 20S 1L
+export const SHOP_URLS: Record<string, string> = {
+  "아미65": "https://kaftv24.cafe24.com/product/아미65-500ml-고농도-아미노산-붕소-미량요소-복합비료/126/",
+  "싹쓰리충": "https://kaftv24.cafe24.com/product/싹쓰리충/118/",
+  "멸규니":
+    "https://kaftv24.cafe24.com/product/멸규니-500ml-유기농자재-고추-탄저병-잿빛곰팡이병-더댕이병-흰가루병노균병-덩굴마름병-균핵병도열병/127/",
+  "총나와": "https://kaftv24.cafe24.com/product/총나와-500ml-총채벌레-유인제/135/",
+  "싹쓰리충 골드": "https://kaftv24.cafe24.com/product/싹쓰리층-골드-500ml-유기농-살충제/119/",
+  "플라워나라":
+    "https://kaftv24.cafe24.com/product/플라워나라-개화기-전후-사용-시-화아-안정과-생리-균형을-돕는-제품/134/",
+  "씨에스타":
+    "https://kaftv24.cafe24.com/product/씨에스타-500ml-해조추출물-50-고함량-국내-추출기술/144/",
   "메가파워칼40":
     "https://kaftv24.cafe24.com/product/메가파워칼40-2kg-칼슘-40의-고함량-분말형으로-전-생육기-사용가능한-제품/141/",
-  "아미65": "https://kaftv24.cafe24.com/product/아미65-500ml-고농도-아미노산-붕소-미량요소-복합비료/126/",
+  "아미 칼붕마":
+    "https://kaftv24.cafe24.com/product/아미-칼붕마-500ml-프리아미노산·칼슘·마그네슘·붕소·몰리브덴을-골고루-함유해-전-생육기-개화·수정·착과-안정에-도움을-준다/140/",
+  "하이CaO 23":
+    "https://kaftv24.cafe24.com/product/하이cao-23-4리터-칼슘-23-이상과-아미노산·미량요소를-결합한-고함량-칼슘-솔루션을-제공/138/",
+  "청명탄":
+    "https://kaftv24.cafe24.com/product/청명탄-500ml-청태와-이끼-걱정을-손쉽게-해결하는-프리미엄-솔루션/137/",
+  "육묘짱":
+    "https://kaftv24.cafe24.com/product/육묘짱-1kg-20-10-20mgote-조성으로-육묘-단계-초기-생육-균형을-빠르게-구축/142/",
+  "배추 결구대장": "https://kaftv24.cafe24.com/product/도프-배추-결구대장-500g/152/",
+  "멀티피드 부스터": "https://kaftv24.cafe24.com/product/멀티피드-부스터-2-kg-엽면시비-전용비료/131/",
+  "도프 초산칼슘": "https://kaftv24.cafe24.com/product/캴슘함량-32-도프-초산칼슘-10kg/130/",
+  "켈팍":
+    "https://kaftv24.cafe24.com/product/모종-활착·뿌리발근-촉진용-해조추출물-켈팍-1리터l-정식-직후/82/",
+  "케이플러스":
+    "https://kaftv24.cafe24.com/product/케이플러스-2kg-개화-후-당도·과비대용-칼륨-강화-엽면비료-비료-가리-44/93/",
+  "하이파 멀티피드":
+    "https://kaftv24.cafe24.com/product/하이파-멀티피드-25kg-다목적-수용성-npk-복합비료/84/",
+  "아미노캡": "https://kaftv24.cafe24.com/product/아미노캡-1리터-aminocab-1l-스페인-프리막-제품/103/",
+  "멀티코트": "https://kaftv24.cafe24.com/product/멀티코트-6개월-완효성-비료-25kg/83/",
+  "아즈모엠지":
+    "https://kaftv24.cafe24.com/product/아즈모엠지-1kg-입제-유황-비료-흰가루병-탄저병-방제-고추-양파-마늘-감자-고구마/27/",
+  "오가노썰 20S": "https://kaftv24.cafe24.com/product/오가노썰-20s-1리터/26/",
 };
 
 export type CauseRule = {
@@ -73,15 +123,10 @@ export const CAUSE_RULES: CauseRule[] = [
     key: "질소 결핍",
     test: /질소\s*(결핍|부족)|(^|\s)N\s*결핍/i,
     products: [
-      "질산칼슘LX",
-      "하이드로스피드 캡맥스",
-      "스팁",
-      "하베스트 우레아 파워",
       "배추 결구대장",
       "하이파 멀티피드",
       "육묘짱",
-      "루테온",
-      "스카이엔케이",
+      "질산칼슘LX",
     ],
     notice:
       "먼저 감별하세요: 아랫잎(오래된 잎)부터 전체가 노랗게 변하고 생장이 멈췄는지, 새잎 잎맥 사이만 노란지, 흙 3cm와 뿌리 냄새·물러짐은 어떤지 확인한 뒤에 질소 비료를 주세요. 뿌리썩음·저온이면 질소 비료가 오히려 해롭습니다.",
@@ -94,17 +139,9 @@ export const CAUSE_RULES: CauseRule[] = [
       "메가파워칼40",
       "하이CaO 23",
       "아미 칼붕마",
-      "칼붕마",
-      "고추나라17%",
-      "호티칼",
-      "바스폴리어칼슘",
-      "퍼펙트칼",
-      "뉴트리엔케이칼",
-      "루트칼",
-      "칼시부스트",
-      "아미노칼",
-      "질산칼슘LX",
       "도프 초산칼슘",
+      "아미노캡",
+      "질산칼슘LX",
     ],
     notice:
       "칼슘은 이동이 느려 잎에 뿌리기(엽면)와 물 주기(관주)를 함께, 7~14일 간격 2~3회가 카탈로그 공통입니다. 새잎 끝 갈변·생장점 기형 또는 고추·토마토 과실 배꼽의 검은 상처인지 먼저 확인하세요.",
@@ -112,21 +149,13 @@ export const CAUSE_RULES: CauseRule[] = [
   {
     key: "칼륨 결핍",
     test: /칼륨\s*(결핍|부족)|칼리\s*(결핍|부족)|가리\s*(결핍|부족)|(^|\s)K\s*결핍/i,
-    products: [
-      "케이플러스",
-      "피케이플러스",
-      "하이드로스피드 그로스 (10-14-33)",
-      "하이드로스피드 일드 (3-14-37)",
-      "마늘양파비대",
-      "알가팜K",
-      "바스폴리어칼라",
-    ],
+    products: ["케이플러스"],
     notice: "잎 가장자리부터 누렇게 타고 마르는지, 흙이 마르지 않았는지 먼저 확인하세요.",
   },
   {
     key: "철 결핍",
     test: /(철|철분)\s*(결핍|부족)|(^|\s)Fe\s*(결핍|부족)/i,
-    products: ["하이드로스피드 콤비", "콤비", "뉴스티커", "도프미네랄", "야채미인", "뉴트리보"],
+    products: ["도프미네랄"],
     no_standalone: true,
     notice:
       "철 단독 제품은 카탈로그에 없습니다. ① 토양 pH(석회 과다)를 먼저 확인하고 ② 종합 미량요소제로 보충한 뒤 ③ 철 성분 단독 제품은 포장 라벨·농협에 확인하세요. 새잎의 잎맥은 녹색이고 잎맥 사이만 노란지 보세요.",
@@ -134,27 +163,27 @@ export const CAUSE_RULES: CauseRule[] = [
   {
     key: "미량요소 결핍",
     test: /(붕소|망간|아연|구리|몰리브덴|마그네슘|고토)\s*(결핍|부족)|미량\s*요소\s*(결핍|부족)/,
-    products: ["뉴트리보", "야채미인", "뉴스티커", "콤비", "도프미네랄"],
+    products: ["도프미네랄"],
     notice:
       "카탈로그 성분표에 적힌 미량요소 복합제입니다. 내 작물에 빠진 성분이 정말 들어 있는지 포장 라벨의 성분표를 확인하세요.",
   },
   {
     key: "저온 장해",
     test: /저온|냉해|동해|한해|서리/,
-    products: ["냉아웃", "튼튼모", "아미65", "럭스", "해조아미량", "알렉신", "칼붕마", "스팁", "씨에스타"],
+    products: ["냉아웃", "튼튼모", "아미65", "럭스", "알렉신", "씨에스타"],
     notice:
       "약 없이 보온·배수 점검부터: 밤 최저기온·서리, 잎이 물러지지 않고 말랐는지(냉해) / 물러졌는지(동해·과습)를 확인하세요. 아래 자재는 스트레스 경감 보조로만 쓰세요.",
   },
   {
     key: "고온·일소",
     test: /일소|고온\s*(장해|피해|스트레스)|열해|햇볕.*데임|햇빛.*데임/,
-    products: ["과일썬크림", "칼붕마", "메가파워칼40", "하이CaO 23", "해조아미량", "씨에스타", "아미65"],
+    products: ["메가파워칼40", "하이CaO 23", "씨에스타", "아미65"],
     notice: "햇빛 받는 쪽 면만 희거나 갈색으로 탈색됐는지 확인하세요. 물 주기·차광·환기부터 살피세요.",
   },
   {
     key: "가뭄·건조",
     test: /가뭄|건조\s*(피해|장해|스트레스)?|수분\s*(부족|스트레스)|한발|메마름/,
-    products: ["아미65", "씨에스타", "켈프", "프리아미노 30", "칼붕마", "플라워나라"],
+    products: ["아미65", "씨에스타", "플라워나라", "프리아미노 30"],
     notice:
       "먼저 흙 3cm를 만져보세요 — 보슬보슬 마르면 물 부족(아침·저녁 한 번에 깊게 관수) / 질척·냄새면 과습(반대)입니다. 가뭄엔 약보다 관수·멀칭이 1차이고 자재는 보조입니다.",
   },
@@ -162,24 +191,12 @@ export const CAUSE_RULES: CauseRule[] = [
     key: "과습·뿌리 손상",
     test: /과습|뿌리\s*(손상|장해|썩|활착|발근|부패)|침수|수해|염류\s*(집적|장해)/,
     products: [
-      "발근신화",
+      "켈팍",
+      "오가노썰 20S",
       "뿌리잘나와",
-      "뿌리팜",
-      "팜에너지 뿌리로",
-      "뿌리의 힘",
       "에코쏠루트",
-      "쏘일케어",
-      "카타휴머스",
-      "파우휴머스",
-      "펄휴머스",
-      "두둑탄",
-      "땅살아",
       "그래뉼휴믹",
       "올가닉 미네랄",
-      "황금땅",
-      "무병양토",
-      "스티뮬란트",
-      "윌터",
     ],
     notice:
       "뽑힌 뿌리의 흙을 털고 냄새·물러짐을 먼저 확인하세요. 과습이면 배수로·두둑 높이기·관수 중단이 먼저입니다.",
@@ -187,9 +204,9 @@ export const CAUSE_RULES: CauseRule[] = [
   {
     key: "열과",
     test: /열과/,
-    products: ["칼붕마", "바스폴리어칼슘", "아미노칼"],
+    products: ["아미 칼붕마", "하이CaO 23", "메가파워칼40"],
     notice:
-      "물 주기 급변(장마 전후)을 줄이세요. 칼붕마 특별처방: 장마기 직전 열과방지 40ml/20L.",
+      "물 주기 급변(장마 전후)을 줄이세요. 칼슘·붕소 자재를 장마기 전후 엽면살포로 돕는 방법이 있습니다 — 포장 라벨의 사용량을 꼭 확인하세요.",
   },
   {
     key: "약해",
@@ -209,20 +226,7 @@ export const CAUSE_RULES: CauseRule[] = [
   {
     key: "비대·당도·착색",
     test: /비대|당도|착색|숙성|숙도/,
-    products: [
-      "마늘양파비대",
-      "당도업",
-      "샤인당도쑥",
-      "비대의신",
-      "깔이랑당이랑",
-      "일품과색",
-      "슈거브랜드",
-      "색조미인",
-      "바스폴리어칼라",
-      "과일비대의 힘",
-      "구근력",
-      "과커요",
-    ],
+    products: ["과커요", "홍고추깔파워"],
     notice: "생육 후반 비대·착색·당도 관리 자재입니다. 질소 과다로 웃자라지 않게 하세요.",
   },
   {
@@ -300,9 +304,9 @@ function toProduct(entry: MakerEntry, forCause: string, crop: string): CauseMate
   const uses: MakerUse[] = entry.uses ?? [];
   const use = uses[0];
   if (!use) return null;
-  const timing = clip(use.timing, 600);
+  const timing = clip(cleanTableText(use.timing), 600);
   const dilution = pickDilution(timing, use.dilution_x);
-  const way = collapse(use.way);
+  const way = collapse(cleanTableText(use.way));
   const usage = [way, dilution ? `희석 ${dilution}` : null, timing].filter(Boolean).join(" · ").slice(0, 800);
   const amount =
     typeof use.per_10a_amount === "number" && use.per_10a_amount > 0
@@ -318,7 +322,7 @@ function toProduct(entry: MakerEntry, forCause: string, crop: string): CauseMate
     usage,
     volume_10a: amount,
     timing,
-    caution: clip(entry.caution, 400),
+    caution: clip(cleanTableText(entry.caution), 400),
     source: entry.source,
     legal_note: LEGAL_NOTE,
   };
@@ -380,18 +384,23 @@ export function matchCauseMaterials(input: CauseMaterialsInput): CauseMaterialPl
   }
 
   const crop = collapse(input.crop);
-  const candidates: string[] = [];
-  const products: CauseMaterialProduct[] = [];
+  const allowed: MakerEntry[] = [];
   for (const name of rule.products) {
     const entry = getMakerEntry(name);
     if (!entry) continue; // 카탈로그에 없는 이름은 추천하지 않는다 (오탈자 방지)
     if (isPestControl(entry)) continue; // 병해·해충 관리 자재·농약 제외
+    if (!isRecommendMaker(entry.maker)) continue; // 2026-12-21: 도프·한국농자재·부성바이오만 노출
     if (!cropAllowed(entry.crops, crop)) continue;
-    candidates.push(entry.name);
-    if (products.length < 2) {
-      const rec = toProduct(entry, cause, crop);
-      if (rec) products.push(rec);
-    }
+    allowed.push(entry);
+  }
+  // 자사몰(kaftv24.cafe24.com)에서 바로 살 수 있는 제품을 먼저 보여 준다(같은 순위 안에서는 규칙 순서 그대로)
+  allowed.sort((a, b) => Number(!!SHOP_URLS[b.name]) - Number(!!SHOP_URLS[a.name]));
+  const candidates = allowed.map((e) => e.name);
+  const products: CauseMaterialProduct[] = [];
+  for (const entry of allowed) {
+    if (products.length >= 2) break;
+    const rec = toProduct(entry, cause, crop);
+    if (rec) products.push(rec);
   }
 
   return {

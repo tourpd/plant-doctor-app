@@ -40,7 +40,7 @@ export const DOF_CATALOG: MakerEntry[] = [
     source: "도프 공식 홈페이지 (dofagro.com) 제품 상세",
     crops: "배추·상추·수박·오이·토마토 (정식 전 토양혼화)",
     uses: [
-      {"way": "흙에 주기(토양시비)", "dilution_x": null, "per_10a_amount": null, "per_10a_unit": null, "timing": "적용대상(작물명) / | 사용시기 / | 사용량 / | 처리방법 / | / 배추 / 상추 / 수박 / 오이 / 토마토 / | 정식 전 / | 15kg/330m2 / | 토양혼화처리 / |"},
+      {"way": "흙에 주기(토양시비)", "dilution_x": null, "per_10a_amount": null, "per_10a_unit": null, "timing": "정식 전 토양혼화처리 · 15kg/330㎡ (배추·상추·수박·오이·토마토)"},
     ],
     powder: true,
     caution: "",
@@ -54,7 +54,7 @@ export const DOF_CATALOG: MakerEntry[] = [
     source: "도프 공식 홈페이지 (dofagro.com) 제품 상세",
     crops: "배추·상추·수박·오이·토마토 (정식 전 토양혼화)",
     uses: [
-      {"way": "흙에 주기(토양시비)", "dilution_x": null, "per_10a_amount": null, "per_10a_unit": null, "timing": "적용대상(작물명) / | 사용시기 / | 사용량 / | 처리방법 / | / 배추 / 상추 / 수박 / 오이 / 토마토 / | 정식 전 / | 20kg/100m² / | 토양혼화처리 / |"},
+      {"way": "흙에 주기(토양시비)", "dilution_x": null, "per_10a_amount": null, "per_10a_unit": null, "timing": "정식 전 토양혼화처리 · 20kg/100㎡ (배추·상추·수박·오이·토마토)"},
     ],
     powder: true,
     caution: "",
@@ -68,7 +68,7 @@ export const DOF_CATALOG: MakerEntry[] = [
     source: "도프 공식 홈페이지 (dofagro.com) 제품 상세",
     crops: "벼(이앙 전)·고추·상추·오이·토마토(정식 전)",
     uses: [
-      {"way": "흙에 주기(토양시비)", "dilution_x": null, "per_10a_amount": null, "per_10a_unit": null, "timing": "적용대상(작물명) / | 사용시기 / | 사용량 / | 처리방법 / | / 벼 / | 이앙 전 / | 60kg/10a / | 토양혼화처리 / | / 고추 / 상추 / 오이 / 토마토 / | 정식 전 / | 100kg/10a / | 토양혼화처리 / |"},
+      {"way": "흙에 주기(토양시비)", "dilution_x": null, "per_10a_amount": null, "per_10a_unit": null, "timing": "벼: 이앙 전 토양혼화처리 60kg/10a · 고추·상추·오이·토마토: 정식 전 토양혼화처리 100kg/10a"},
     ],
     powder: true,
     caution: "1. 성분을 확인하시고 작물별로 정량을 사용하시기 바랍니다. 2. 보관 시 습하거나 직사광선이 있는 곳은 피하시고 서늘하고 건조한 곳에 보관하십시오. / 3. 사용 후 남은 제품은 밀봉하여 보관하십시오.",
@@ -278,7 +278,7 @@ export const DOF_CATALOG: MakerEntry[] = [
     source: "도프 공식 홈페이지 (dofagro.com) 제품 상세",
     crops: "고추·배추·상추·오이·토마토 (생육기)",
     uses: [
-      {"way": "물 줄 때 섞어 주기(관주)", "dilution_x": 1000, "per_10a_amount": null, "per_10a_unit": null, "timing": "적용대상(작물명) / | 사용시기 / | 사용량 / | 처리방법 / | / 고추 / 배추 / 상추 / 오이 / 토마토 / | 생육기 / | 1,000배 희석 / (1L/50말) / | 토양관주처리 / |"},
+      {"way": "물 줄 때 섞어 주기(관주)", "dilution_x": 1000, "per_10a_amount": null, "per_10a_unit": null, "timing": "생육기 · 1,000배 희석(1L/50말) · 토양관주처리 (고추·배추·상추·오이·토마토)"},
     ],
     caution: "1. 본 제품은 미생물 비료로 등록된 유기자재입니다. 농업용도 외에는 사용을 / 금합니다. (텃밭이나 가정원예에서도 안전하게 사용가능합니다) 2. 기타 비료나 농약 등은 혼용에 큰 어려움은 없으나 제품의 특성을 감안할 때 / 화학농약이나 강알칼리성 제품과는 혼용을 피하는 게 좋습니다. / 3. 시비량과 시비횟수는 작물생육이나 환경조건 등에 따라 가감하십시오.",
   },
@@ -551,7 +551,7 @@ export const DOF_CATALOG: MakerEntry[] = [
     source: "도프 공식 홈페이지 (dofagro.com) 제품 상세",
     crops: "고추·배추·상추·오이·토마토 (생육기)",
     uses: [
-      {"way": "잎에 뿌리기(엽면시비)", "dilution_x": 1000, "per_10a_amount": null, "per_10a_unit": null, "timing": "적용대상(작물명) / | 사용시기 / | 사용량 / | 처리방법 / | / 고추 / 배추 / 상추 / 오이 / 토마토 / | 생육기 / | 1,000배 희석 / (20ml/1말) / | 경엽처리 / |"},
+      {"way": "잎에 뿌리기(엽면시비)", "dilution_x": 1000, "per_10a_amount": null, "per_10a_unit": null, "timing": "생육기 · 1,000배 희석(20ml/1말) · 경엽처리 (고추·배추·상추·오이·토마토)"},
     ],
     caution: "1. 희석배수를 잘 지켜주시고 작물에 골고루 흠뻑 시비하십시오. / 2. 아침이슬이 마른 직후나 해지기 전 살포하면 흡수력이 더욱 좋습니다. / 3. 직사광선을 피하고 서늘하고 건조한 장소에 보관하여 주십시오. / 4. 침전물이 있을 수 있으니 흔들어 사용하시고 바닥의 침전물은 물을 첨가하여 흔들면 용해됩니다. / 5. 절대 먹거나 마시지 마시고 흰 옷 등의 의복에 묻지 않도록 주의하시기 바랍니다.",
   },

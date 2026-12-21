@@ -1,11 +1,12 @@
 // 한국농수산TV 몰(kaftv24.cafe24.com) 상품 상세 이미지에서 확인한 내용 — 2026-12-20 확인
 // 상세 페이지 본문이 이미지로만 되어 있어, 이미지 안의 사용방법 표를 읽은 그대로 옮겼다.
+// 2026-12-21: 오가노썰 20S 는 ㈜부성바이오가 국내에 수입·판매한다(부성바이오가 AFEPASA 제품을 공급 — 외부 판매처 표기 '부성바이오 오가노썰'로 확인).
 import type { MakerEntry } from "../makerProducts";
 
 export const SHOP_CATALOG: MakerEntry[] = [
   {
     name: "아즈모엠지",
-    aliases: ["아즈모 엠지", "AZUMO-MG", "AZUMO MG", "아즈모엠지 1kg", "아즈모"],
+    aliases: ["아즈모 엠지", "AZUMO-MG", "AZUMO MG", "아즈모엠지 1kg", "아즈모엠지1kg", "아즈모엠지 1키로", "아즈모"],
     maker: "㈜부성바이오 (수입·판매) · AFEPASA(스페인) 제조",
     category: "유기농업자재(병해관리용)",
     ingredient: "황 80% + 보조제 20% (미세입자 수화제·입상수화제) · 유기농업자재 공시-2-4-156 · 수입원산지 AFEPASA SPAIN",
@@ -26,8 +27,8 @@ export const SHOP_CATALOG: MakerEntry[] = [
   },
   {
     name: "오가노썰 20S",
-    aliases: ["오가노셀 20S", "오가노썰 20s", "ORGANOSUL 20S", "오가노셀", "오가노썰"],
-    maker: "AFEPASA (스페인 제조)",
+    aliases: ["오가노셀 20S", "오가노썰 20s", "ORGANOSUL 20S", "오가노셀", "오가노썰", "오가노썰 20s 1리터", "오가노썰 1리터", "오가노썰 1L"],
+    maker: "㈜부성바이오 (수입·판매) · AFEPASA(스페인) 제조",
     category: "영양제",
     ingredient: "황(S) 20.00%, 질소 0.45%, 인(P2O5) 0.30%, 칼륨(K2O) 4.10%, 유기물 44.50%(휴믹산 3.45%·풀빅산 24.85%), 유기탄소 25.80%, 각종 미량요소",
     source: "한국농수산TV 몰(kaftv24.cafe24.com) 상품 상세 이미지 사용방법 표",
