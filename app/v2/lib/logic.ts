@@ -486,25 +486,29 @@ export function matchUseIndex(uses: { crop: string }[], crop: string): number {
 
 // ───────── 도프 제품 추천표 ─────────
 // 문구는 효능을 단정하지 않는다. 도프 공식 표현을 받으면 note만 바꾸면 된다.
-export type Product = { name: string; note: string; url: string };
+// image: 공식 자사몰 대표 사진 → public/products/{상품번호}.webp (2026-12-26)
+export type Product = { name: string; note: string; url: string; image?: string };
 
-const EXPO = "https://kagri-expo.com/expo";
-
+// url·image 는 causeMaterials.ts SHOP_URLS 의 자사몰(kaftv24.cafe24.com) 주소와 같은 상품이다.
+// (예전 kagri-expo.com 주소는 'product_id를 확인해 주세요' 오류 화면이 떠서 교체)
 const DOF: Record<string, Product> = {
   ssak: {
     name: "싹쓰리충",
     note: "도프 유기농업자재",
-    url: `${EXPO}/product/ssaksseurichung`,
+    url: "https://kaftv24.cafe24.com/product/싹쓰리충/118/",
+    image: "/products/118.webp",
   },
   ssakGold: {
     name: "싹쓰리충 골드",
     note: "도프 유기농업자재",
-    url: `${EXPO}/product/ssaksseurichung-gold`,
+    url: "https://kaftv24.cafe24.com/product/싹쓰리층-골드-500ml-유기농-살충제/119/",
+    image: "/products/119.webp",
   },
   mel: {
     name: "멸규니",
     note: "도프 유기농업자재",
-    url: `${EXPO}/product/melgyuni`,
+    url: "https://kaftv24.cafe24.com/product/멸규니-500ml-유기농자재-고추-탄저병-잿빛곰팡이병-더댕이병-흰가루병노균병-덩굴마름병-균핵병도열병/127/",
+    image: "/products/127.webp",
   },
 };
 

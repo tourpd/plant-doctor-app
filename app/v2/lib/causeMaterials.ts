@@ -31,6 +31,7 @@ export type CauseMaterialProduct = {
   source: string; // 출처 (카탈로그 원문)
   legal_note: string; // "영양·생육 보조 자재 (법적 농약 아님)"
   shop_url?: string; // 확인된 자사몰 상품만
+  image_url?: string; // 자사몰 공식 대표 사진 (public/products/{상품번호}.webp)
 };
 
 export type CauseMaterialPlan = {
@@ -100,6 +101,32 @@ export const SHOP_URLS: Record<string, string> = {
   "아즈모엠지":
     "https://kaftv24.cafe24.com/product/아즈모엠지-1kg-입제-유황-비료-흰가루병-탄저병-방제-고추-양파-마늘-감자-고구마/27/",
   "오가노썰 20S": "https://kaftv24.cafe24.com/product/오가노썰-20s-1리터/26/",
+};
+
+// 자사몰 공식 대표 사진(og:image)을 360×360 흰 배경 WebP로 정제해 넣은 파일 — SHOP_URLS 와 같은 22종, 같은 키
+export const SHOP_IMAGES: Record<string, string> = {
+  "아미65": "/products/126.webp",
+  "싹쓰리충": "/products/118.webp",
+  "멸규니": "/products/127.webp",
+  "총나와": "/products/135.webp",
+  "싹쓰리충 골드": "/products/119.webp",
+  "플라워나라": "/products/134.webp",
+  "씨에스타": "/products/144.webp",
+  "메가파워칼40": "/products/141.webp",
+  "아미 칼붕마": "/products/140.webp",
+  "하이CaO 23": "/products/138.webp",
+  "청명탄": "/products/137.webp",
+  "육묘짱": "/products/142.webp",
+  "배추 결구대장": "/products/152.webp",
+  "멀티피드 부스터": "/products/131.webp",
+  "도프 초산칼슘": "/products/130.webp",
+  "켈팍": "/products/82.webp",
+  "케이플러스": "/products/93.webp",
+  "하이파 멀티피드": "/products/84.webp",
+  "아미노캡": "/products/103.webp",
+  "멀티코트": "/products/83.webp",
+  "아즈모엠지": "/products/27.webp",
+  "오가노썰 20S": "/products/26.webp",
 };
 
 export type CauseRule = {
@@ -327,6 +354,7 @@ function toProduct(entry: MakerEntry, forCause: string, crop: string): CauseMate
     legal_note: LEGAL_NOTE,
   };
   if (SHOP_URLS[entry.name]) rec.shop_url = SHOP_URLS[entry.name];
+  if (SHOP_IMAGES[entry.name]) rec.image_url = SHOP_IMAGES[entry.name];
   void crop;
   return rec;
 }

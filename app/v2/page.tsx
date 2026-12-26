@@ -126,6 +126,7 @@ type MaterialRx = {
   source: string;
   legal_note?: string;
   shop_url?: string;
+  image_url?: string;
 };
 type DiagCause = {
   name: string;
@@ -1817,11 +1818,23 @@ export default function PhotoDoctorV2() {
                   data-testid={`material-${i}`}
                   style={{ marginTop: 10, paddingTop: i === 0 ? 0 : 10, borderTop: i === 0 ? "none" : `1px solid ${C.line}` }}
                 >
-                  <div style={{ fontSize: 14, fontWeight: 800, color: C.sub }}>
-                    {m.for_cause} · {m.type}
-                  </div>
-                  <div style={{ fontSize: 21, fontWeight: 900 }}>
-                    {m.name} <span style={{ fontSize: 14, fontWeight: 700, color: C.sub }}>{m.maker}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <div style={{ flex: 1, minWidth: 0, wordBreak: "keep-all" }}>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: C.sub }}>
+                        {m.for_cause} · {m.type}
+                      </div>
+                      <div style={{ fontSize: 21, fontWeight: 900 }}>
+                        {m.name} <span style={{ fontSize: 14, fontWeight: 700, color: C.sub }}>{m.maker}</span>
+                      </div>
+                    </div>
+                    {m.image_url && (
+                      <div
+                        data-testid={`material-img-${i}`}
+                        style={{ flexShrink: 0, width: 76, height: 76, borderRadius: 14, border: `1px solid ${C.line}`, background: "#fff", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}
+                      >
+                        <img src={m.image_url} alt={m.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+                      </div>
+                    )}
                   </div>
                   {m.ingredient && <div style={{ fontSize: 15, marginTop: 2 }}>성분: {m.ingredient}</div>}
                   {m.dilution && <div style={{ fontSize: 16, fontWeight: 800, color: C.dose, marginTop: 2 }}>희석: {m.dilution}</div>}
@@ -2447,11 +2460,23 @@ export default function PhotoDoctorV2() {
           {saved.kind === "spray" &&
             recommendFor(saved.category, curMode).map((p) => (
               <div key={p.name} style={S.card}>
-                <span style={{ fontSize: 13, background: "#e5e7eb", borderRadius: 6, padding: "2px 6px" }}>광고</span>
-                <div style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>{p.name}</div>
-                <div style={{ color: "#555" }}>{p.note} · 한국농수산TV 협찬 제품</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  {p.image && (
+                    <div
+                      data-testid="dof-product-img"
+                      style={{ flexShrink: 0, width: 88, height: 88, borderRadius: 12, border: `1px solid ${C.line}`, background: "#fff", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}
+                    >
+                      <img src={p.image} alt={p.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+                    </div>
+                  )}
+                  <div style={{ flex: 1, minWidth: 0, wordBreak: "keep-all" }}>
+                    <span style={{ fontSize: 13, background: "#e5e7eb", borderRadius: 6, padding: "2px 6px" }}>광고</span>
+                    <div style={{ fontSize: 20, fontWeight: 900, marginTop: 4, lineHeight: 1.25 }}>{p.name}</div>
+                    <div style={{ color: "#555", fontSize: 15, marginTop: 2 }}>{p.note} · 한국농수산TV 협찬 제품</div>
+                  </div>
+                </div>
                 <a href={p.url} target="_blank" rel="noreferrer" style={S.linkBtn}>
-                  제품 보기·구매 상담
+                  제품 보기·구매
                 </a>
               </div>
             ))}
