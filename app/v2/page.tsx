@@ -1697,7 +1697,7 @@ export default function PhotoDoctorV2() {
                     </div>
                     <div style={{ fontSize: 14, color: C.sub }}>약을 누르면 내 통에 맞는 양이 나옵니다. 검은 딱지는 계통 — 번갈아 치세요.</div>
                     {rx.map(({ p, rot }, pi) => {
-                      const u = p.uses[p.my_use_index ?? 0];
+                      const u = p.my_use_index !== null ? p.uses[p.my_use_index] : undefined;
                       const dof = (p.maker ?? "").includes("도프");
                       return (
                         <button

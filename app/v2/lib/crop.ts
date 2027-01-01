@@ -54,6 +54,16 @@ export function myCropNames(mine: string): string[] {
   return Array.from(new Set(out));
 }
 
+/** 공식 등록 자료(PSIS 등)에 물어볼 작물 이름. 농민이 쓰는 별칭(파프리카→단고추류, 대파→파)은 등록 이름으로 바꾼다 */
+export function registeredCropNames(mine: string): string[] {
+  const out: string[] = [];
+  for (const n of myCropNames(mine)) {
+    if (ALIAS[n]) out.push(...ALIAS[n]);
+    else out.push(n);
+  }
+  return Array.from(new Set(out));
+}
+
 /** 등록 작물 칸(reg)이 내 작물(mine)에 해당하는가 */
 export function cropMatch(reg: string, mine: string): boolean {
   if (/모든작물|전작물|각종작물/.test(strip(reg))) return strip(mine).length > 0;

@@ -44,7 +44,7 @@ export async function GET(req: Request) {
         variant: p.variant,
         moa: p.moa_code,
         source: p.source_label ?? "공식",
-        use: p.uses[p.my_use_index ?? 0] ?? null,
+        use: p.my_use_index !== null ? (p.uses[p.my_use_index] ?? null) : null,
       })),
     });
   }

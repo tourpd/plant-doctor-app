@@ -5,6 +5,7 @@ import { findMakerForTarget, findMakerProducts } from "./makerProducts";
 import { cleanProductKey, isPesticideCategory } from "./productKey";
 import { findLearned, logMiss } from "./learned";
 import { matchUseIndex } from "./logic";
+import { cropMatch, registeredCropNames } from "./crop";
 import { OFFICIAL_SOURCE, rowsToProducts } from "./official";
 import { PSIS_SOURCE, fetchPsisRows, fetchPsisTox, hasPsisKey } from "./psisFetch";
 import { ORGANIC_SOURCE, fetchOrganicRows } from "./organicFetch";
@@ -163,20 +164,45 @@ export async function findForTarget(crop: string, rawTarget: string): Promise<Ta
   if (target.length < 2 || c.length < 1) return { ok: false, code: "bad-name", products: maker };
   if (!hasOfficialKey()) return { ok: false, code: "no-key", products: maker };
   try {
-    const official = await fetchRowsBy({ C_CROP_NM: c, C_APLCN_DSINST_NM: target });
+    // PSIS의 작물 조건은 "포함" 검색이라 '딸기'로 물으면 '산딸기' 줄이, '고추'로 물으면 '단고추류' 줄이,
+    // '파'로 물으면 '양파·쪽파' 줄이 함께 온다. 그래서 받은 뒤 내 작물과 정확히 같은 줄만 남긴다 (PLS 안전).
+    // 농민이 쓰는 별칭(파프리카·대파 …)은 등록 자료의 이름(단고추류·파)으로 묻는다.
+    const asked = registeredCropNames(crop);
+    const lists = await Promise.all(
+      asked.map((n) => fetchRowsBy({ C_CROP_NM: n.replace(/\s+/g, ""), C_APLCN_DSINST_NM: target }).catch(() => [] as OfficialRow[]))
+    );
+    const seenRow = new Set<string>();
+    const official = lists.flat().filter((r) => {
+      if (!cropMatch(r.C_CROP_NM ?? "", crop)) return false;
+      const k = [
+        r.PSIS_PESTI_CODE ?? "",
+        r.PSIS_USE_SEQ ?? "",
+        r.C_BRAND_NM ?? "",
+        r.C_CROP_NM ?? "",
+        r.C_APLCN_DSINST_NM ?? "",
+        r.A_DLTN_MLTPL_REGVL ?? "",
+        r.C_USE_MTHD_REGVL ?? "",
+      ].join("|");
+      if (seenRow.has(k)) return false;
+      seenRow.add(k);
+      return true;
+    });
     // 유기농업 자재 정보에서도 같은 병해충에 등록된 자재를 찾아 붙인다 (이 자료는 작물로 걸러 찾지 못해 받은 뒤 거른다)
     const organic = process.env.MAFRA_API_KEY
       ? (await fetchOrganicRows({ APLCN_DSINST_NM: target }).catch(() => [] as OfficialRow[])).filter((r) => {
           const rc = (r.C_CROP_NM ?? "").replace(/\s+/g, "");
-          return !rc || rc.includes(c) || c.includes(rc) || /작물|공통/.test(rc);
+          return !rc || cropMatch(rc, crop) || /작물|공통/.test(rc);
         })
       : [];
     const have = new Set(official.map((r) => (r.C_BRAND_NM ?? "").replace(/\s+/g, "")));
     const rows = [...official, ...organic.filter((r) => !have.has((r.C_BRAND_NM ?? "").replace(/\s+/g, "")))];
-    const products = rowsToProducts(rows, crop).map((p) => {
-      const i = p.uses.findIndex((u) => matchUseIndex([u], crop) === 0 && (u.target ?? "").replace(/\s+/g, "").includes(target));
-      return { ...p, my_use_index: i >= 0 ? i : p.my_use_index };
-    });
+    const products = rowsToProducts(rows, crop)
+      .map((p) => {
+        const i = p.uses.findIndex((u) => matchUseIndex([u], crop) === 0 && (u.target ?? "").replace(/\s+/g, "").includes(target));
+        return { ...p, my_use_index: i >= 0 ? i : p.my_use_index };
+      })
+      // 내 작물에 정확히 등록된 사용 줄이 없는 약은 후보에서 뺀다 (다른 작물의 사용법을 내 것으로 보여 주지 않는다)
+      .filter((p) => p.my_use_index !== null);
     return { ok: true, target, products: [...maker, ...products] };
   } catch (e) {
     const msg = String((e as { message?: string })?.message ?? e);
