@@ -3,10 +3,12 @@
 // 상표명·적용병해충으로 찾아, 다른 공식 자료와 같은 줄(OfficialRow) 모양으로 바꾼다.
 // 열쇠는 같은 계정의 MAFRA_API_KEY를 쓴다 (승인 8종이 한 열쇠).
 import type { OfficialRow } from "./official";
+import { isMafraDown, markMafraDown, markMafraUp } from "./mafraHealth";
 
 export const ORGANIC_SOURCE = "국립농산물품질관리원 유기농업 자재 정보";
 const ENDPOINT = process.env.MAFRA_API_URL || "https://ax.mafra.go.kr/portal/apiRequest";
 const API_NO = "API000000046";
+const TIMEOUT_MS = 5000; // 같은 서버가 응답하지 않으면 5초에서 끊는다
 
 type OrganicRaw = {
   BRAND_NM?: string; // 상표명
@@ -49,13 +51,14 @@ export function organicToRow(r: OrganicRaw): OfficialRow {
 export async function fetchOrganicRows(filters: { BRAND_NM?: string; APLCN_DSINST_NM?: string }): Promise<OfficialRow[]> {
   const key = process.env.MAFRA_API_KEY;
   if (!key) return [];
+  if (isMafraDown()) return [];
   const query = Object.entries(filters)
     .filter(([, v]) => v)
     .map(([k, v]) => `&${k}=${encodeURIComponent(v as string)}`)
     .join("");
   const url = `${ENDPOINT}?apiNo=${API_NO}&apiKey=${encodeURIComponent(key)}&startIndex=0&endIndex=1000${query}`;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
     const json = (await res.json()) as { header?: unknown; body?: { items?: OrganicRaw[] | null } };
@@ -65,7 +68,11 @@ export async function fetchOrganicRows(filters: { BRAND_NM?: string; APLCN_DSINS
       throw new Error(`유기농업자재 자료 응답 ${h.rspdCd ?? ""} ${h.rspdMsgCn ?? ""}`.trim());
     }
     const items = Array.isArray(json?.body?.items) ? json.body.items : [];
+    markMafraUp();
     return items.filter((r) => s(r.USE_YN).toUpperCase() !== "N").map(organicToRow);
+  } catch (e) {
+    markMafraDown();
+    throw e;
   } finally {
     clearTimeout(timer);
   }

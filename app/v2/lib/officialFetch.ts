@@ -9,6 +9,7 @@ import { cropMatch, registeredCropNames } from "./crop";
 import { OFFICIAL_SOURCE, rowsToProducts } from "./official";
 import { PSIS_SOURCE, fetchPsisRows, fetchPsisTox, hasPsisKey } from "./psisFetch";
 import { ORGANIC_SOURCE, fetchOrganicRows } from "./organicFetch";
+import { isMafraDown, markMafraDown, markMafraUp } from "./mafraHealth";
 
 /** 공식 등록 자료 열쇠가 하나라도 있는지. PSIS(전체 등록부)가 있으면 그것을 먼저 쓴다 */
 export const hasOfficialKey = (): boolean => hasPsisKey() || Boolean(process.env.MAFRA_API_KEY);
@@ -19,6 +20,7 @@ import type { OfficialProduct, OfficialRow } from "./official";
 const ENDPOINT = process.env.MAFRA_API_URL || "https://ax.mafra.go.kr/portal/apiRequest";
 const API_NO = "API000000070";
 const TTL_MS = 6 * 60 * 60 * 1000; // 등록 자료는 자주 바뀌지 않아 6시간 기억해 둔다
+const MAFRA_TIMEOUT_MS = 5000; // PSIS에 없을 때만 보는 보조 자료. 5초 안에 답이 없으면 건너뛴다 (화면이 20초 제한 안에 끝나게)
 const cache = new Map<string, { at: number; rows: OfficialRow[] }>();
 const fromMafra = new Set<string>(); // PSIS에 없어 예전 자료에서 찾은 검색
 const fromOrganic = new Set<string>(); // 위 두 자료에 없어 유기농업 자재 정보에서 찾은 검색
@@ -32,20 +34,23 @@ export function cleanName(v: string): string {
   return v.replace(/[\r\n\t]/g, " ").replace(/[^0-9A-Za-z가-힣ㄱ-ㅎ\s\-+.]/g, "").trim().slice(0, 30);
 }
 
+function rememberRows(cacheKey: string, rows: OfficialRow[]): OfficialRow[] {
+  if (cache.size > 300) cache.clear();
+  cache.set(cacheKey, { at: Date.now(), rows });
+  return rows;
+}
+
 /** 자료 서버에 걸러 찾기 조건(필드=값)을 넣어 줄을 받아 온다. 같은 조건은 6시간 기억 */
 async function fetchRowsBy(filters: Record<string, string>): Promise<OfficialRow[]> {
   const cacheKey = JSON.stringify(filters);
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.rows;
-  if (hasPsisKey()) {
+  const viaPsis = hasPsisKey();
+  if (viaPsis) {
+    // 주 자료(PSIS)가 실패하면 그대로 올린다 — 이건 진짜 장애다
     const rows = await fetchPsisRows(filters);
     // PSIS는 농약만 있다. 유기농업자재(싹쓰리충 골드 등)는 예전 자료(병해충별 자재 정보)에 있으므로, 없으면 거기서 한 번 더 찾는다
-    if (rows.length > 0 || !process.env.MAFRA_API_KEY) {
-      if (cache.size > 300) cache.clear();
-      cache.set(cacheKey, { at: Date.now(), rows });
-      return rows;
-    }
-    fromMafra.add(cacheKey);
+    if (rows.length > 0 || !process.env.MAFRA_API_KEY || isMafraDown()) return rememberRows(cacheKey, rows);
   }
   const key = process.env.MAFRA_API_KEY as string;
   const query = Object.entries(filters)
@@ -53,7 +58,7 @@ async function fetchRowsBy(filters: Record<string, string>): Promise<OfficialRow
     .join("");
   const url = `${ENDPOINT}?apiNo=${API_NO}&apiKey=${encodeURIComponent(key)}&startIndex=0&endIndex=1000${query}`;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
+  const timer = setTimeout(() => ctrl.abort(), MAFRA_TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
     const json = (await res.json()) as {
@@ -66,9 +71,17 @@ async function fetchRowsBy(filters: Record<string, string>): Promise<OfficialRow
       throw new Error(`자료 서버 응답 ${h.rspdCd ?? ""} ${h.rspdMsgCn ?? ""}`.trim());
     }
     const rows = Array.isArray(json?.body?.items) ? json.body.items : [];
-    if (cache.size > 300) cache.clear();
-    cache.set(cacheKey, { at: Date.now(), rows });
-    return rows;
+    markMafraUp();
+    if (viaPsis) fromMafra.add(cacheKey);
+    return rememberRows(cacheKey, rows);
+  } catch (e) {
+    if (viaPsis) {
+      // PSIS는 답했고 그 안에 없던 이름인데 보조 자료가 응답하지 않았다. 이건 장애가 아니라 '자료에 없는 이름'이다.
+      // 빈 목록으로 돌려주어 화면이 502 대신 '뒷면 사용법 표를 찍어 주세요'로 안내하게 한다.
+      markMafraDown();
+      return [];
+    }
+    throw e; // PSIS 열쇠가 없어 이 자료가 유일한 자료일 때는 장애를 그대로 올린다
   } finally {
     clearTimeout(timer);
   }
@@ -76,7 +89,8 @@ async function fetchRowsBy(filters: Record<string, string>): Promise<OfficialRow
 
 export async function fetchRows(name: string): Promise<OfficialRow[]> {
   const rows = await fetchRowsBy({ C_BRAND_NM: name });
-  if (rows.length > 0 || !process.env.MAFRA_API_KEY) return rows;
+  // 보조 자료가 방금 응답하지 않았으면 유기농업 자재 정보도 같은 서버라 건너뛴다
+  if (rows.length > 0 || !process.env.MAFRA_API_KEY || isMafraDown()) return rows;
   // 농약 등록부·병해충별 자재 정보에 없으면 유기농업 자재 정보(공시·품질인증 자재 전체)에서 한 번 더 찾는다
   const cacheKey = JSON.stringify({ ORGANIC: name });
   const hit = cache.get(cacheKey);
