@@ -53,6 +53,7 @@ import { checkMix } from "./lib/mixCheck";
 import { cropEmoji, similarCrops } from "./lib/crop";
 import { flush as flushJournal, idOn, pendingCount, setShare as setSharePref, setIdOn, shareEntry, shareOn } from "./lib/journalShare";
 import { getAccount } from "./lib/account";
+import { shopProductFor } from "./lib/shopBuy";
 
 type LabelUse = {
   method?: string;
@@ -1166,6 +1167,8 @@ export default function PhotoDoctorV2() {
   // 비농약 농자재 추천 (환경·생리장해·영양결핍 원인) — 새 응답(materialRx)과 옛 응답(material_rx) 둘 다 읽는다
   const diagMaterial: MaterialRx[] = diag?.materialRx ?? diag?.material_rx ?? [];
   const diagNotices = diag?.material_notices ?? [];
+  // 약·영양제 사용법 화면: 찾은 제품이 자사몰에서 파는 22종 중 하나면 그 자리에서 '바로 구매'로 보낸다
+  const shopProduct = label ? shopProductFor(label.product_name) : null;
 
   return (
     <main className="pd2" style={S.wrap}>
@@ -2110,6 +2113,40 @@ export default function PhotoDoctorV2() {
                   {official ? "자료에" : "라벨에"} 희석배수·사용량 숫자가 없어 약량은 계산하지 않았습니다.
                 </div>
               )}
+            </div>
+          )}
+          {label.readable && shopProduct && !notForMyCrop && (
+            <div style={{ ...S.card, border: `2px solid ${GREEN}` }} data-testid="label-buy">
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                {shopProduct.image && (
+                  <div
+                    data-testid="label-buy-img"
+                    style={{ flexShrink: 0, width: 84, height: 84, borderRadius: 14, border: `1px solid ${C.line}`, background: "#fff", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}
+                  >
+                    <img src={shopProduct.image} alt={shopProduct.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+                  </div>
+                )}
+                <div style={{ flex: 1, minWidth: 0, wordBreak: "keep-all" }}>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: C.sub }}>이 제품은 한국농수산TV 몰에서 팝니다</div>
+                  <div style={{ fontSize: 21, fontWeight: 900, lineHeight: 1.25 }}>{shopProduct.name}</div>
+                  {shopProduct.price_text && (
+                    <div style={{ fontSize: 23, fontWeight: 900, color: GREEN }} data-testid="label-buy-price">
+                      {shopProduct.price_text}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <a
+                href={shopProduct.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="label-buy-link"
+                aria-label={`${shopProduct.name} 한국농수산TV 몰에서 바로 구매`}
+                style={{ ...S.linkBtn, minHeight: 56, fontSize: 20, marginTop: 10, background: GREEN, color: "#fff", border: "none", boxShadow: "0 3px 0 #14502b", fontWeight: 900 }}
+              >
+              <span aria-hidden="true">🛒 </span>바로 구매 →
+              </a>
+              <div style={{ fontSize: 13, color: C.sub, marginTop: 6 }}>가격·배송비는 바뀔 수 있으니 몰 상품 페이지에서 확인하세요.</div>
             </div>
           )}
           {offLabel && !notForMyCrop && (

@@ -14,6 +14,9 @@
 //  5) 사용량·희석은 카탈로그·PSIS 원문 그대로만 표시한다.
 import { cleanTableText, getMakerEntry } from "./makerProducts";
 import type { MakerEntry, MakerUse } from "./makerProducts";
+import { SHOP_URLS, SHOP_IMAGES, shopProductFor } from "./shopBuy";
+export { SHOP_URLS, SHOP_IMAGES, SHOP_PRICES, shopProductFor } from "./shopBuy";
+export type { ShopProduct } from "./shopBuy";
 import { isPesticideCategory } from "./productKey";
 import { cropMatch } from "./crop";
 
@@ -58,76 +61,6 @@ export function isRecommendMaker(maker: string | null | undefined): boolean {
   if (/코리아아그로/.test(m)) return false;
   return /도프|한국농자재|부성바이오/.test(m);
 }
-
-// 확인된 자사몰(kaftv24.cafe24.com) 상품 링크만 — 농약 링크는 없다.
-// 2026-12-21 자사몰 상품 목록(93종)·상세 주소 직접 확인. 대표 상품(작은 용량) 상세 페이지로 보낸다.
-// 상품: 126 아미65 500ml · 118 싹쓰리충 · 127 멸규니 500ml · 135 총나와 500ml · 119 싹쓰리층 골드 500ml
-//       134 플라워나라 · 144 씨에스타 500ml · 141 메가파워칼40 2kg · 140 아미 칼붕마 500ml · 138 하이CaO 23 4L
-//       137 청명탄 500ml · 142 육묘짱 1kg · 152 도프 배추 결구대장 500g · 131 멀티피드 부스터 2kg · 130 도프 초산칼슘 10kg
-//       82 켈팍 1L · 93 케이플러스 2kg · 84 하이파 멀티피드 25kg · 103 아미노캡 1L · 83 멀티코트 25kg
-//       27 아즈모엠지 1kg · 26 오가노썰 20S 1L
-export const SHOP_URLS: Record<string, string> = {
-  "아미65": "https://kaftv24.cafe24.com/product/아미65-500ml-고농도-아미노산-붕소-미량요소-복합비료/126/",
-  "싹쓰리충": "https://kaftv24.cafe24.com/product/싹쓰리충/118/",
-  "멸규니":
-    "https://kaftv24.cafe24.com/product/멸규니-500ml-유기농자재-고추-탄저병-잿빛곰팡이병-더댕이병-흰가루병노균병-덩굴마름병-균핵병도열병/127/",
-  "총나와": "https://kaftv24.cafe24.com/product/총나와-500ml-총채벌레-유인제/135/",
-  "싹쓰리충 골드": "https://kaftv24.cafe24.com/product/싹쓰리층-골드-500ml-유기농-살충제/119/",
-  "플라워나라":
-    "https://kaftv24.cafe24.com/product/플라워나라-개화기-전후-사용-시-화아-안정과-생리-균형을-돕는-제품/134/",
-  "씨에스타":
-    "https://kaftv24.cafe24.com/product/씨에스타-500ml-해조추출물-50-고함량-국내-추출기술/144/",
-  "메가파워칼40":
-    "https://kaftv24.cafe24.com/product/메가파워칼40-2kg-칼슘-40의-고함량-분말형으로-전-생육기-사용가능한-제품/141/",
-  "아미 칼붕마":
-    "https://kaftv24.cafe24.com/product/아미-칼붕마-500ml-프리아미노산·칼슘·마그네슘·붕소·몰리브덴을-골고루-함유해-전-생육기-개화·수정·착과-안정에-도움을-준다/140/",
-  "하이CaO 23":
-    "https://kaftv24.cafe24.com/product/하이cao-23-4리터-칼슘-23-이상과-아미노산·미량요소를-결합한-고함량-칼슘-솔루션을-제공/138/",
-  "청명탄":
-    "https://kaftv24.cafe24.com/product/청명탄-500ml-청태와-이끼-걱정을-손쉽게-해결하는-프리미엄-솔루션/137/",
-  "육묘짱":
-    "https://kaftv24.cafe24.com/product/육묘짱-1kg-20-10-20mgote-조성으로-육묘-단계-초기-생육-균형을-빠르게-구축/142/",
-  "배추 결구대장": "https://kaftv24.cafe24.com/product/도프-배추-결구대장-500g/152/",
-  "멀티피드 부스터": "https://kaftv24.cafe24.com/product/멀티피드-부스터-2-kg-엽면시비-전용비료/131/",
-  "도프 초산칼슘": "https://kaftv24.cafe24.com/product/캴슘함량-32-도프-초산칼슘-10kg/130/",
-  "켈팍":
-    "https://kaftv24.cafe24.com/product/모종-활착·뿌리발근-촉진용-해조추출물-켈팍-1리터l-정식-직후/82/",
-  "케이플러스":
-    "https://kaftv24.cafe24.com/product/케이플러스-2kg-개화-후-당도·과비대용-칼륨-강화-엽면비료-비료-가리-44/93/",
-  "하이파 멀티피드":
-    "https://kaftv24.cafe24.com/product/하이파-멀티피드-25kg-다목적-수용성-npk-복합비료/84/",
-  "아미노캡": "https://kaftv24.cafe24.com/product/아미노캡-1리터-aminocab-1l-스페인-프리막-제품/103/",
-  "멀티코트": "https://kaftv24.cafe24.com/product/멀티코트-6개월-완효성-비료-25kg/83/",
-  "아즈모엠지":
-    "https://kaftv24.cafe24.com/product/아즈모엠지-1kg-입제-유황-비료-흰가루병-탄저병-방제-고추-양파-마늘-감자-고구마/27/",
-  "오가노썰 20S": "https://kaftv24.cafe24.com/product/오가노썰-20s-1리터/26/",
-};
-
-// 자사몰 공식 대표 사진(og:image)을 360×360 흰 배경 WebP로 정제해 넣은 파일 — SHOP_URLS 와 같은 22종, 같은 키
-export const SHOP_IMAGES: Record<string, string> = {
-  "아미65": "/products/126.webp",
-  "싹쓰리충": "/products/118.webp",
-  "멸규니": "/products/127.webp",
-  "총나와": "/products/135.webp",
-  "싹쓰리충 골드": "/products/119.webp",
-  "플라워나라": "/products/134.webp",
-  "씨에스타": "/products/144.webp",
-  "메가파워칼40": "/products/141.webp",
-  "아미 칼붕마": "/products/140.webp",
-  "하이CaO 23": "/products/138.webp",
-  "청명탄": "/products/137.webp",
-  "육묘짱": "/products/142.webp",
-  "배추 결구대장": "/products/152.webp",
-  "멀티피드 부스터": "/products/131.webp",
-  "도프 초산칼슘": "/products/130.webp",
-  "켈팍": "/products/82.webp",
-  "케이플러스": "/products/93.webp",
-  "하이파 멀티피드": "/products/84.webp",
-  "아미노캡": "/products/103.webp",
-  "멀티코트": "/products/83.webp",
-  "아즈모엠지": "/products/27.webp",
-  "오가노썰 20S": "/products/26.webp",
-};
 
 export type CauseRule = {
   key: string;
@@ -253,7 +186,7 @@ export const CAUSE_RULES: CauseRule[] = [
   {
     key: "비대·당도·착색",
     test: /비대|당도|착색|숙성|숙도/,
-    products: ["과커요", "홍고추깔파워"],
+    products: ["케이플러스", "과커요", "홍고추깔파워"],
     notice: "생육 후반 비대·착색·당도 관리 자재입니다. 질소 과다로 웃자라지 않게 하세요.",
   },
   {

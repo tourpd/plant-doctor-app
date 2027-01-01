@@ -501,7 +501,7 @@ const DOF: Record<string, Product> = {
   ssakGold: {
     name: "싹쓰리충 골드",
     note: "도프 유기농업자재",
-    url: "https://kaftv24.cafe24.com/product/싹쓰리층-골드-500ml-유기농-살충제/119/",
+    url: "https://kaftv24.cafe24.com/product/싹쓰리충-골드-500ml-유기농-살충제/119/",
     image: "/products/119.webp",
   },
   mel: {
@@ -517,8 +517,12 @@ export function recommendFor(category: string | undefined, mode: FarmMode = "농
   const home = mode !== "농사";
   const tag = (p: Product): Product =>
     home ? { ...p, note: "도프 텃밭·가정원예용" } : p;
-  if (category === "살충제") return home ? [tag(DOF.ssakGold)] : [DOF.ssak, DOF.ssakGold];
-  if (category === "살균제") return [tag(DOF.mel)];
+  // 공식자료 검색의 분류는 "살충제"·"살균제"뿐 아니라 "유기농업자재(해충 관리)"·
+  // "유기농업자재(병해)"·"친환경 해충 관리(…)"처럼 올라온다. 해충/살충 → 싹쓰리충,
+  // 병해/살균 → 멸규니로 넓게 맞춘다 (2027-01-01).
+  const c = String(category ?? "");
+  if (/살충|해충/.test(c)) return home ? [tag(DOF.ssakGold)] : [DOF.ssak, DOF.ssakGold];
+  if (/살균|병해/.test(c)) return [tag(DOF.mel)];
   return [];
 }
 
