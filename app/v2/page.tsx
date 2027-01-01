@@ -1977,6 +1977,40 @@ export default function PhotoDoctorV2() {
                 <div style={{ fontWeight: 900, color: C.amber, fontSize: 15 }}>주의할 점</div>
                 <div style={{ fontSize: 16, color: label.summary?.caution ? C.ink : "#888" }}>{label.summary?.caution ?? missing}</div>
               </div>
+              {/* 자사몰 22종이면 사용법·희석배수 요약 바로 아래(모바일 첫 화면 안)에 바로 구매 */}
+              {shopProduct && !notForMyCrop && (
+                <div
+                  data-testid="label-buy-top"
+                  style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.line}` }}
+                >
+                  <div
+                    data-testid="label-buy-top-img"
+                    style={{ flexShrink: 0, width: 64, height: 64, borderRadius: 12, border: `1px solid ${C.line}`, background: "#fff", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}
+                  >
+                    {shopProduct.image && (
+                      <img src={shopProduct.image} alt={shopProduct.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+                    )}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: C.sub }}>한국농수산TV 몰</div>
+                    {shopProduct.price_text && (
+                      <div data-testid="label-buy-top-price" style={{ fontSize: 22, fontWeight: 900, color: GREEN, lineHeight: 1.2 }}>
+                        {shopProduct.price_text}
+                      </div>
+                    )}
+                  </div>
+                  <a
+                    href={shopProduct.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="label-buy-top-link"
+                    aria-label={`${shopProduct.name} 한국농수산TV 몰에서 바로 구매`}
+                    style={{ flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, padding: "0 14px", borderRadius: 14, background: GREEN, color: "#fff", fontSize: 19, fontWeight: 900, textDecoration: "none", whiteSpace: "nowrap", boxShadow: "0 3px 0 #14502b" }}
+                  >
+                  바로 구매 →
+                  </a>
+                </div>
+              )}
               {!chosenUse && mix && <MixBox mix={mix} />}
             </div>
           )}
